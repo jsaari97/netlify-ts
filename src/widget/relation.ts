@@ -17,13 +17,7 @@ const elementType = (type: TypeNode): TypeNode => {
   return type;
 };
 
-export const resolveRelations = (
-  definitions: Definition[],
-  {
-    collectionNames = new Map<string, string>(),
-    delimiter = DEFAULT_DELIMITER,
-  }: RelationOptions = {},
-): ResolvedDefinition[] => {
+const buildInterfaceIndex = (definitions: Definition[]): Map<string, Map<string, TypeNode>> => {
   const interfaces = new Map<string, Map<string, TypeNode>>();
   for (const definition of definitions) {
     if (definition.kind === "interface") {
@@ -31,13 +25,31 @@ export const resolveRelations = (
       interfaces.set(definition.name, new Map(fields));
     }
   }
+  return interfaces;
+};
+
+const referencedInterfaceName = (
+  property: TypeNode | undefined,
+  item: TypeNode,
+): string | undefined => (property && item.kind === "reference" ? item.name : undefined);
+
+export const resolveRelations = (
+  definitions: Definition[],
+  {
+    collectionNames = new Map<string, string>(),
+    delimiter = DEFAULT_DELIMITER,
+  }: RelationOptions = {},
+): ResolvedDefinition[] => {
+  const interfaces = buildInterfaceIndex(definitions);
 
   const resolveFieldPath = (collectionName: string, field: string): TypeNode => {
     let name = collectionName;
     let value: TypeNode = { kind: "primitive", name: "any" };
     const path = field.split(".");
+
     for (const [index, key] of path.entries()) {
-      // A final wildcard returns the object. Earlier wildcards select list items.
+      // A trailing wildcard returns the current interface as a reference.
+      // Non-trailing wildcards are skipped; elementType unwraps arrays during lookup.
       if (key === "*") {
         if (index === path.length - 1) return { kind: "reference", name };
         continue;
@@ -45,26 +57,30 @@ export const resolveRelations = (
 
       const property = interfaces.get(name)?.get(key);
       if (property) value = property;
+
       const item = elementType(value);
       if (item.kind === "relation") return value;
-      name = property && item.kind === "reference" ? item.name : `${name}${delimiter}${key}`;
+
+      // Explicit references jump to their interface; otherwise follow flattened names.
+      name = referencedInterfaceName(property, item) ?? `${name}${delimiter}${key}`;
     }
     return value;
   };
 
-  const lookup = ({ collection, field }: Relation): TypeNode => {
+  const lookupRelation = ({ collection, field }: Relation): TypeNode => {
     if (!collection || !field) {
       throw new Error(
         `Invalid relation reference "${collection}/${field}". Expected collection/field.`,
       );
     }
+    // Template relation values such as "{{slug}}" resolve to plain strings.
     if (field.includes("{{")) return { kind: "primitive", name: "string" };
 
     const collectionName = collectionNames.get(collection) ?? collection;
     return resolveFieldPath(collectionName, field);
   };
 
-  const resolveType = (type: TypeNode): ResolvedType => {
+  const resolveTypeNode = (type: TypeNode): ResolvedType => {
     const visited = new Set<string>();
     let dimensions = 0;
     while (type.kind === "array" || type.kind === "relation") {
@@ -79,7 +95,7 @@ export const resolveRelations = (
         throw new Error(`Circular relation: ${[...visited, reference].join(" -> ")}`);
       }
       visited.add(reference);
-      type = lookup(type);
+      type = lookupRelation(type);
     }
 
     let result: ResolvedType = type;
@@ -88,10 +104,12 @@ export const resolveRelations = (
   };
 
   return definitions.map((definition) => {
-    if (definition.kind === "alias") return { ...definition, type: resolveType(definition.type) };
+    if (definition.kind === "alias") {
+      return { ...definition, type: resolveTypeNode(definition.type) };
+    }
     const properties = definition.properties.map((property) => ({
       ...property,
-      type: resolveType(property.type),
+      type: resolveTypeNode(property.type),
     }));
     return { ...definition, properties };
   });
