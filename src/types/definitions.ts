@@ -1,0 +1,38 @@
+export type PrimitiveName = "string" | "number" | "boolean" | "any";
+
+export interface Relation {
+  kind: "relation";
+  collection: string;
+  field: string;
+}
+
+export type Reference = { kind: "reference"; name: string };
+export type Literal = { kind: "literal"; value: string | number };
+
+// Select aliases contain literals. Typed lists contain references to variant interfaces.
+type ValueType =
+  | { kind: "primitive"; name: PrimitiveName }
+  | Reference
+  | Literal
+  | { kind: "union"; members: (Literal | Reference)[] };
+
+export type TypeNode = ValueType | Relation | { kind: "array"; item: TypeNode };
+export type ResolvedType = ValueType | { kind: "array"; item: ResolvedType };
+
+export interface Property<T extends TypeNode = TypeNode> {
+  name: string;
+  required: boolean;
+  type: T;
+}
+
+export interface InterfaceDefinition<T extends TypeNode = TypeNode> {
+  kind: "interface";
+  name: string;
+  properties: Property<T>[];
+}
+
+export type Definition<T extends TypeNode = TypeNode> =
+  | InterfaceDefinition<T>
+  | { kind: "alias"; name: string; type: T };
+
+export type ResolvedDefinition = Definition<ResolvedType>;
