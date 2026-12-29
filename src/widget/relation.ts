@@ -32,15 +32,8 @@ export const resolveRelations = (
     }
   }
 
-  const lookup = ({ collection, field }: Relation): TypeNode => {
-    if (!collection || !field) {
-      throw new Error(
-        `Invalid relation reference "${collection}/${field}". Expected collection/field.`,
-      );
-    }
-    if (field.includes("{{")) return { kind: "primitive", name: "string" };
-
-    let name = collectionNames.get(collection) ?? collection;
+  const resolveFieldPath = (collectionName: string, field: string): TypeNode => {
+    let name = collectionName;
     let value: TypeNode = { kind: "primitive", name: "any" };
     const path = field.split(".");
     for (const [index, key] of path.entries()) {
@@ -57,6 +50,18 @@ export const resolveRelations = (
       name = property && item.kind === "reference" ? item.name : `${name}${delimiter}${key}`;
     }
     return value;
+  };
+
+  const lookup = ({ collection, field }: Relation): TypeNode => {
+    if (!collection || !field) {
+      throw new Error(
+        `Invalid relation reference "${collection}/${field}". Expected collection/field.`,
+      );
+    }
+    if (field.includes("{{")) return { kind: "primitive", name: "string" };
+
+    const collectionName = collectionNames.get(collection) ?? collection;
+    return resolveFieldPath(collectionName, field);
   };
 
   const resolveType = (type: TypeNode): ResolvedType => {
