@@ -158,8 +158,10 @@ export const transformType =
     } else {
       const iterator = widget.type;
 
-      // resolve to string array if list is empty
       if (!iterator.length) {
+        if (!prefix) {
+          return [types[0], [...types[1], `interface ${widgetName} {}`]];
+        }
         return [[...types[0], `${fieldKey}${required}: string[];`], types[1]];
       }
 

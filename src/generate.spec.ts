@@ -36,6 +36,26 @@ describe("Output testing", () => {
     ).toThrow('Duplicate generated type name "posts_status_options"');
   });
 
+  it("generates an empty interface for a collection with no fields", () => {
+    const types = generateTypes({
+      collections: [{ name: "posts", widget: "root", fields: [] }],
+    });
+    expect(types).toContain("export interface posts {}");
+  });
+
+  it("keeps the string array fallback for an empty list field", () => {
+    const types = generateTypes({
+      collections: [
+        {
+          name: "posts",
+          widget: "root",
+          fields: [{ name: "tags", widget: "list", fields: [] }],
+        },
+      ],
+    });
+    expect(types).toContain("tags: string[];");
+  });
+
   it.each([3, 4])("preserves %i levels of single-field lists", (depth) => {
     let field: Field = { name: "value", widget: "string" };
     for (let i = 0; i < depth; i++) {
