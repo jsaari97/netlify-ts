@@ -162,6 +162,26 @@ describe("Structured relation resolution", () => {
     expect(resolveRelations([category, posts])[1]).toEqual(object("posts", { categoryId: number }));
   });
 
+  it("reuses a list target without carrying over the caller's array depth", () => {
+    const posts = object("posts", {
+      groups: array(relation("authors", "tags")),
+      tags: relation("authors", "tags"),
+      first: relation("posts", "tags.*"),
+    });
+    expect(resolveRelations([posts, authors])[0]).toEqual(
+      object("posts", { groups: array(array(text)), tags: array(text), first: text }),
+    );
+  });
+
+  it("limits cached results to one resolution", () => {
+    const posts = object("posts", { id: relation("authors", "id") });
+    for (const id of [number, text]) {
+      expect(resolveRelations([posts, object("authors", { id })])[0]).toEqual(
+        object("posts", { id }),
+      );
+    }
+  });
+
   it("resolves deep paths without recursive calls", () => {
     const path = "parent.".repeat(10000) + "id";
     const category = object("category", { parent: ref("category"), id: number });

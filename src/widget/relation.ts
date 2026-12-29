@@ -25,7 +25,15 @@ const buildInterfaceIndex = (definitions: Definition[]): Map<string, Map<string,
   return interfaces;
 };
 
+interface CachedResult {
+  kind: "cached";
+  type: Exclude<ResolvedType, { kind: "array" }>;
+  arrayDepth: number;
+}
+
 interface PathFrame {
+  cache: Map<string, CachedResult>;
+  field: string;
   kind: "path";
   reference: string;
   keys: Iterator<string>;
@@ -68,12 +76,13 @@ export const resolveRelations = (
   options: RelationOptions = {},
 ): ResolvedDefinition[] => {
   const interfaces = buildInterfaceIndex(definitions);
+  const resultsByInterface = new Map<string, Map<string, CachedResult>>();
   const { delimiter = DEFAULT_DELIMITER } = options;
 
   function parseRelation(
     relation: Relation,
     outerArrayDepth: number,
-  ): PathFrame | Extract<TypeNode, { kind: "primitive" }> {
+  ): PathFrame | CachedResult | Extract<TypeNode, { kind: "primitive" }> {
     const { collection, file, field } = relation;
     if (!collection || !field) {
       throw new Error(
@@ -85,8 +94,18 @@ export const resolveRelations = (
     const target = resolveTarget(relation, options);
     if (target === undefined || !interfaces.has(target)) return { kind: "primitive", name: "any" };
 
+    let cache = resultsByInterface.get(target);
+    if (!cache) {
+      cache = new Map();
+      resultsByInterface.set(target, cache);
+    }
+    const cached = cache.get(field);
+    if (cached) return cached;
+
     return {
       kind: "path",
+      cache,
+      field,
       reference: file === undefined ? `${collection}/${field}` : `${collection}/${file}/${field}`,
       keys: field.split(".").values(),
       interfaceName: target,
@@ -106,7 +125,7 @@ export const resolveRelations = (
   }
 
   function resolveTypeNode(type: TypeNode): ResolvedType {
-    const paths = createPathStack();
+    let paths: ReturnType<typeof createPathStack> | undefined;
     let arrayDepth = 0;
 
     while (true) {
@@ -119,19 +138,24 @@ export const resolveRelations = (
         const target = parseRelation(type, arrayDepth);
         if (target.kind === "primitive") {
           type = target;
+        } else if (target.kind === "cached") {
+          type = target.type;
+          arrayDepth += target.arrayDepth;
         } else {
+          paths ??= createPathStack();
           paths.push(target);
           arrayDepth = 0;
           type = { kind: "reference", name: target.interfaceName };
         }
       }
 
-      const path = paths.current();
-      if (!path) return wrapArrays(type, arrayDepth);
+      const path = paths?.current();
+      if (!paths || !path) return wrapArrays(type, arrayDepth);
 
       const key = path.keys.next();
       if (key.done) {
-        // Wildcards in this path cannot consume arrays from the enclosing path.
+        // Cache only the target's dimensions. Each caller supplies its own outer arrays.
+        path.cache.set(path.field, { kind: "cached", type, arrayDepth });
         paths.pop();
         arrayDepth += path.outerArrayDepth;
       } else if (key.value === "*") {
