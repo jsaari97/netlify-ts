@@ -60,6 +60,16 @@ describe("ESM integration", () => {
     return dir;
   };
 
+  it("uses the default output path and passes naming options to the generator", () => {
+    const workdir = createWorkdir();
+    const result = runNode([runScript, configPath, "--capitalize", "--delimiter=__"], workdir);
+
+    expect(result.status, result.stderr).toBe(0);
+    expect(readFileSync(path.join(workdir, "netlify-types.ts"), "utf8")).toBe(
+      createNetlifyTypes(configPath, { capitalize: true, delimiter: "__" }),
+    );
+  });
+
   it("generates TypeScript that compiles without errors", () => {
     const workdir = createWorkdir();
     const result = runNode([runScript, configPath, "types.ts"], workdir);
