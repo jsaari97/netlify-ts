@@ -123,10 +123,14 @@ describe("Output testing", () => {
     expect(generateTypes(config, { capitalize: true })).toMatchSnapshot();
   });
 
+  it.each(["-", ".", " "])("rejects invalid type name delimiter %j", (delimiter) => {
+    expect(() => generateTypes({ collections: [] }, { delimiter })).toThrow("Invalid delimiter");
+  });
+
   it("should support custom delimiter for type names", () => {
     const config = loadConfig("kitchen-sink.yml");
 
-    expect(generateTypes(config, { delimiter: "-" })).toMatchSnapshot();
+    expect(generateTypes(config, { delimiter: "__" })).toMatchSnapshot();
   });
 
   it("should support label, capitalization and delimiter at the same time", () => {

@@ -26,7 +26,7 @@ export const toCapitalized = (str: string) =>
   );
 
 export const toDelimiter = (str: string, delimiter: string) =>
-  str.replace(/[^a-z\d]+/gi, delimiter);
+  str.replace(/[^a-z\d]+/gi, () => delimiter);
 
 export const propertyKey = (name: string): string =>
   /^[a-zA-Z_$][\w$]*$/.test(name) ? name : JSON.stringify(name);
@@ -190,6 +190,7 @@ export const transformType =
                 delimiter,
               ),
             )
+            .map((typeName) => typeName.replaceAll("$", () => "\\$"))
             .join("|")}) {`,
         );
 

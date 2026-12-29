@@ -9,6 +9,12 @@ export const generateTypes = (config: NetlifyCMSConfig, options: NetlifyTsOption
   const externalMediaLibrary = hasExternalMediaLibrary(config);
 
   const { label = DEFAULT_LABEL, capitalize = false, delimiter = DEFAULT_DELIMITER } = options;
+  if (/[^$\p{ID_Continue}\u200C\u200D]/u.test(delimiter)) {
+    throw new Error(
+      "Invalid delimiter. Use characters permitted in TypeScript identifiers or an empty string.",
+    );
+  }
+
   const widgets = config.collections
     .flatMap(pullCollection)
     .map(resolveWidget({ externalMediaLibrary }));

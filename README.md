@@ -81,7 +81,7 @@ fs.writeFileSync("cms-types.ts", types);
 | ---------- | ------- | ----------- |
 | label      | `false` | Use `label_singular`, then `label`, then `name` for type names. |
 | capitalize | `false` | Capitalize type names. |
-| delimiter  | `_`     | Separate parts of a type name, as in `Posts_Author`. |
+| delimiter  | `_`     | Use an empty string or characters permitted inside a TypeScript identifier, such as `_`. |
 
 The CLI and API use collection names by default. To keep the CLI output from version 3, add `--label`.
 

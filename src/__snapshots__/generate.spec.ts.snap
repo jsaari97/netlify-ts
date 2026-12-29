@@ -589,7 +589,7 @@ export interface faq {
   title: string;
 }
 
-export interface general-posts {
+export interface general__posts {
   front_limit: number;
   author: string;
   thumb?: string;
@@ -597,27 +597,27 @@ export interface general-posts {
 
 export interface general {
   site_title: string;
-  posts: general-posts;
+  posts: general__posts;
 }
 
-export interface authors-authors {
+export interface authors__authors {
   name: string;
   description: string;
 }
 
 export interface authors {
-  authors: authors-authors[];
+  authors: authors__authors[];
 }
 
-export type kitchenSink-select-options = "a" | "b" | "c";
+export type kitchenSink__select__options = "a" | "b" | "c";
 
-export type kitchenSink-select-multiple-options = "a" | "b" | "c";
+export type kitchenSink__select__multiple__options = "a" | "b" | "c";
 
-export type kitchenSink-select-numeric-options = 1 | 2 | 3;
+export type kitchenSink__select__numeric__options = 1 | 2 | 3;
 
-export type kitchenSink-object-select-options = "a" | "b" | "c";
+export type kitchenSink__object__select__options = "a" | "b" | "c";
 
-export interface kitchenSink-object {
+export interface kitchenSink__object {
   post: string;
   string: string;
   boolean: boolean;
@@ -628,18 +628,18 @@ export interface kitchenSink-object {
   date: string;
   image: string;
   file: string;
-  select: kitchenSink-object-select-options;
+  select: kitchenSink__object__select__options;
 }
 
-export type kitchenSink-list-select-options = "a" | "b" | "c";
+export type kitchenSink__list__select__options = "a" | "b" | "c";
 
-export type kitchenSink-list-object-select-options = "a" | "b" | "c";
+export type kitchenSink__list__object__select__options = "a" | "b" | "c";
 
-export type kitchenSink-list-object-list-select-options = "a" | "b" | "c";
+export type kitchenSink__list__object__list__select__options = "a" | "b" | "c";
 
-export type kitchenSink-list-object-list-object-select-options = "a" | "b" | "c";
+export type kitchenSink__list__object__list__object__select__options = "a" | "b" | "c";
 
-export interface kitchenSink-list-object-list-object {
+export interface kitchenSink__list__object__list__object {
   string: string;
   boolean: boolean;
   text: string;
@@ -649,10 +649,10 @@ export interface kitchenSink-list-object-list-object {
   date: string;
   image: string;
   file: string;
-  select: kitchenSink-list-object-list-object-select-options;
+  select: kitchenSink__list__object__list__object__select__options;
 }
 
-export interface kitchenSink-list-object-list {
+export interface kitchenSink__list__object__list {
   post: string;
   string: string;
   boolean: boolean;
@@ -663,12 +663,12 @@ export interface kitchenSink-list-object-list {
   date: string;
   image: string;
   file: string;
-  select: kitchenSink-list-object-list-select-options;
+  select: kitchenSink__list__object__list__select__options;
   hidden: any;
-  object: kitchenSink-list-object-list-object;
+  object: kitchenSink__list__object__list__object;
 }
 
-export interface kitchenSink-list-object {
+export interface kitchenSink__list__object {
   string: string;
   boolean: boolean;
   text: string;
@@ -678,11 +678,11 @@ export interface kitchenSink-list-object {
   date: string;
   image: string;
   file: string;
-  select: kitchenSink-list-object-select-options;
-  list: kitchenSink-list-object-list[];
+  select: kitchenSink__list__object__select__options;
+  list: kitchenSink__list__object__list[];
 }
 
-export interface kitchenSink-list {
+export interface kitchenSink__list {
   string: string;
   boolean: boolean;
   text: string;
@@ -692,50 +692,50 @@ export interface kitchenSink-list {
   date: string;
   image: string;
   file: string;
-  select: kitchenSink-list-select-options;
-  object: kitchenSink-list-object;
+  select: kitchenSink__list__select__options;
+  object: kitchenSink__list__object;
 }
 
-export interface kitchenSink-typed-list-type-2-object-nested {
+export interface kitchenSink__typed__list__type__2__object__nested {
   number: number;
 }
 
-export type kitchenSink-typed-list-type-2-object-select-options = "a" | "b" | "c";
+export type kitchenSink__typed__list__type__2__object__select__options = "a" | "b" | "c";
 
-export interface kitchenSink-typed-list-type-1-object {
+export interface kitchenSink__typed__list__type__1__object {
   type: "type_1_object";
   string: string;
   boolean: boolean;
   text: string;
 }
 
-export interface kitchenSink-typed-list-type-2-object {
+export interface kitchenSink__typed__list__type__2__object {
   type: "type_2_object";
   number: number;
-  nested: kitchenSink-typed-list-type-2-object-nested;
-  select: kitchenSink-typed-list-type-2-object-select-options;
+  nested: kitchenSink__typed__list__type__2__object__nested;
+  select: kitchenSink__typed__list__type__2__object__select__options;
   datetime: string;
   markdown: string;
 }
 
-export interface kitchenSink-typed-list-type-3-object {
+export interface kitchenSink__typed__list__type__3__object {
   type: "type_3_object";
   date: string;
   image: string;
   file: string;
 }
 
-export interface kitchenSink-typed-list-type-4-object {
+export interface kitchenSink__typed__list__type__4__object {
   type: "type_4_object";
   name: string;
 }
 
-export interface kitchenSink-code {
+export interface kitchenSink__code {
   code: string;
   lang: string;
 }
 
-export interface kitchenSink-code-alt {
+export interface kitchenSink__code__alt {
   alt: string;
   typescript: string;
 }
@@ -754,15 +754,15 @@ export interface kitchenSink {
   colorEditable: string;
   image: string;
   file: string;
-  select: kitchenSink-select-options;
-  select_multiple: kitchenSink-select-multiple-options[];
-  select_numeric: kitchenSink-select-numeric-options;
+  select: kitchenSink__select__options;
+  select_multiple: kitchenSink__select__multiple__options[];
+  select_numeric: kitchenSink__select__numeric__options;
   hidden: any;
-  object: kitchenSink-object;
-  list: kitchenSink-list[];
-  typed_list: (kitchenSink-typed-list-type-1-object | kitchenSink-typed-list-type-2-object | kitchenSink-typed-list-type-3-object | kitchenSink-typed-list-type-4-object)[];
-  code: kitchenSink-code;
-  code_alt: kitchenSink-code-alt;
+  object: kitchenSink__object;
+  list: kitchenSink__list[];
+  typed_list: (kitchenSink__typed__list__type__1__object | kitchenSink__typed__list__type__2__object | kitchenSink__typed__list__type__3__object | kitchenSink__typed__list__type__4__object)[];
+  code: kitchenSink__code;
+  code_alt: kitchenSink__code__alt;
   snippet: string;
 }
 "

@@ -616,11 +616,11 @@ describe("Widget transformation", () => {
               { name: "active", type: "boolean", required: true, multiple: false },
             ],
           },
-          { prefix: "parent", delimiter: "-" },
+          { prefix: "parent", delimiter: "__" },
         ),
       ).toEqual([
-        ["users: parent-users[];"],
-        ["interface parent-users { name: string; active: boolean; }"],
+        ["users: parent__users[];"],
+        ["interface parent__users { name: string; active: boolean; }"],
       ]);
     });
   });
