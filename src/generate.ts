@@ -22,9 +22,20 @@ export const generateTypes = (config: NetlifyCMSConfig, options: NetlifyTsOption
     widgets.map((widget) => [widget.name, getWidgetName(widget, label, capitalize, delimiter)]),
   );
 
-  return widgets
-    .reduce(transformType(options), [[], []])
-    .flat()
+  const declarations = widgets.reduce(transformType(options), [[], []]).flat();
+  const names = new Set<string>();
+  for (const declaration of declarations) {
+    const name = /^(?:interface|type) (\S+)/.exec(declaration)?.[1];
+    if (!name) continue;
+    if (names.has(name)) {
+      throw new Error(
+        `Duplicate generated type name "${name}". Rename a collection or field, or change the naming options.`,
+      );
+    }
+    names.add(name);
+  }
+
+  return declarations
     .map(resolveRelations({ collectionNames, delimiter }))
     .map(formatType)
     .map(appendExport)

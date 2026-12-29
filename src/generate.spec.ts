@@ -3,6 +3,38 @@ import { loadConfig } from "./input.js";
 import { generateTypes, hasExternalMediaLibrary } from "./generate.js";
 
 describe("Output testing", () => {
+  it("rejects duplicate type names after field name formatting", () => {
+    const fields = ["a-b", "a_b"].map((name) => ({
+      name,
+      widget: "object" as const,
+      fields: [{ name: "title", widget: "string" as const }],
+    }));
+    expect(() =>
+      generateTypes({ collections: [{ name: "posts", widget: "root", fields }] }),
+    ).toThrow('Duplicate generated type name "posts_a_b"');
+  });
+
+  it("rejects duplicate type names shared by an interface and a select alias", () => {
+    expect(() =>
+      generateTypes({
+        collections: [
+          {
+            name: "posts",
+            widget: "root",
+            fields: [
+              { name: "status", widget: "select", options: ["active"] },
+              {
+                name: "status_options",
+                widget: "object",
+                fields: [{ name: "title", widget: "string" }],
+              },
+            ],
+          },
+        ],
+      }),
+    ).toThrow('Duplicate generated type name "posts_status_options"');
+  });
+
   it.each([false, true])(
     "prefixes numeric collection names and references (label: %s)",
     (label) => {
