@@ -43,6 +43,24 @@ describe("Widget transformation", () => {
     ]);
   });
 
+  it("registers duplicate file names only under their parent collections", () => {
+    const { collectionNames, fileNames, definitions } = buildDefinitions([
+      { ...widget("general", []), fileCollection: "settings" },
+      { ...widget("general", []), fileCollection: "pages" },
+      { ...widget("contact", []), fileCollection: "pages" },
+    ]);
+
+    expect(collectionNames.has("general")).toBe(false);
+    expect(collectionNames.get("contact")).toBe("contact");
+    expect(fileNames.get("settings")?.get("general")).toBe("settings_general");
+    expect(fileNames.get("pages")?.get("general")).toBe("pages_general");
+    expect(definitions.map(({ name }) => name)).toEqual([
+      "settings_general",
+      "pages_general",
+      "contact",
+    ]);
+  });
+
   it.each(["string", "boolean", "number", "any"] as const)(
     "keeps %s fields and their arrays",
     (name) => {

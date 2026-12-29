@@ -123,6 +123,16 @@ describe("Structured relation resolution", () => {
     );
   });
 
+  it("applies each wildcard only to arrays in its own relation path", () => {
+    const posts = object("posts", {
+      names: array(relation("authors", "name.*")),
+      firstName: relation("posts", "names.*"),
+    });
+    expect(resolveRelations([posts, ...targets])[0]).toEqual(
+      object("posts", { names: array(text), firstName: text }),
+    );
+  });
+
   it.each([false, true])("rejects self references (multiple: %s)", (multiple) => {
     const self = relation("posts", "parent");
     expect(() =>
@@ -144,6 +154,12 @@ describe("Structured relation resolution", () => {
     expect(resolveRelations([posts])[0]).toEqual(
       object("posts", { id: number, parent: number, related: array(number) }),
     );
+  });
+
+  it("allows a completed relation to occur again in the same path", () => {
+    const category = object("category", { parent: relation("category", "*"), id: number });
+    const posts = object("posts", { categoryId: relation("category", "parent.parent.id") });
+    expect(resolveRelations([category, posts])[1]).toEqual(object("posts", { categoryId: number }));
   });
 
   it("resolves deep paths without recursive calls", () => {

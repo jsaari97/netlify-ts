@@ -1,6 +1,8 @@
+import { wrapArrays } from "./array.js";
 import { DEFAULT_DELIMITER } from "../constants.js";
 import type {
   Definition,
+  Relation,
   ResolvedDefinition,
   ResolvedType,
   TypeNode,
@@ -23,100 +25,123 @@ const buildInterfaceIndex = (definitions: Definition[]): Map<string, Map<string,
   return interfaces;
 };
 
+interface PathFrame {
+  kind: "path";
+  reference: string;
+  keys: Iterator<string>;
+  interfaceName: string;
+  outerArrayDepth: number;
+}
+
+function createPathStack() {
+  const paths: PathFrame[] = [];
+  const active = new Set<string>();
+
+  return {
+    push(path: PathFrame) {
+      if (active.has(path.reference)) {
+        throw new Error(`Circular relation: ${[...active, path.reference].join(" -> ")}`);
+      }
+      active.add(path.reference);
+      paths.push(path);
+    },
+    current() {
+      return paths.at(-1);
+    },
+    pop() {
+      const path = paths.pop();
+      if (path) active.delete(path.reference);
+    },
+  };
+}
+
+function resolveTarget(
+  { collection, file }: Relation,
+  { collectionNames, fileNames }: RelationOptions,
+) {
+  if (file !== undefined) return fileNames?.get(collection)?.get(file);
+  return collectionNames ? collectionNames.get(collection) : collection;
+}
+
 export const resolveRelations = (
   definitions: Definition[],
-  { collectionNames, fileNames, delimiter = DEFAULT_DELIMITER }: RelationOptions = {},
+  options: RelationOptions = {},
 ): ResolvedDefinition[] => {
   const interfaces = buildInterfaceIndex(definitions);
+  const { delimiter = DEFAULT_DELIMITER } = options;
 
-  const getInterfaceReferenceOrAny = (name: string): TypeNode =>
-    interfaces.has(name) ? { kind: "reference", name } : { kind: "primitive", name: "any" };
+  function parseRelation(
+    relation: Relation,
+    outerArrayDepth: number,
+  ): PathFrame | Extract<TypeNode, { kind: "primitive" }> {
+    const { collection, file, field } = relation;
+    if (!collection || !field) {
+      throw new Error(
+        `Invalid relation reference "${collection}/${field}". Expected collection/field.`,
+      );
+    }
+    if (field.includes("{{")) return { kind: "primitive", name: "string" };
 
-  interface PathFrame {
-    reference: string;
-    keys: string[];
-    index: number;
-    name: string;
-    outerDimensions: number;
+    const target = resolveTarget(relation, options);
+    if (target === undefined || !interfaces.has(target)) return { kind: "primitive", name: "any" };
+
+    return {
+      kind: "path",
+      reference: file === undefined ? `${collection}/${field}` : `${collection}/${file}/${field}`,
+      keys: field.split(".").values(),
+      interfaceName: target,
+      outerArrayDepth,
+    };
   }
 
-  const resolveTypeNode = (type: TypeNode): ResolvedType => {
-    const visited = new Set<string>();
-    const paths: PathFrame[] = [];
-    let dimensions = 0;
+  function resolveProperty(path: PathFrame, type: ResolvedType, key: string): TypeNode {
+    const parent = type.kind === "reference" ? type.name : path.interfaceName;
+    // Keep the flattened name for later keys even if this property is missing.
+    path.interfaceName = `${parent}${delimiter}${key}`;
+    const property = interfaces.get(parent)?.get(key);
+    if (property) return property;
+    return interfaces.has(path.interfaceName)
+      ? { kind: "reference", name: path.interfaceName }
+      : { kind: "primitive", name: "any" };
+  }
+
+  function resolveTypeNode(type: TypeNode): ResolvedType {
+    const paths = createPathStack();
+    let arrayDepth = 0;
+
     while (true) {
-      if (type.kind === "array") {
-        dimensions++;
+      while (type.kind === "array") {
+        arrayDepth++;
         type = type.item;
-        continue;
       }
 
       if (type.kind === "relation") {
-        const { collection, file, field } = type;
-        if (!collection || !field) {
-          throw new Error(
-            `Invalid relation reference "${collection}/${field}". Expected collection/field.`,
-          );
+        const target = parseRelation(type, arrayDepth);
+        if (target.kind === "primitive") {
+          type = target;
+        } else {
+          paths.push(target);
+          arrayDepth = 0;
+          type = { kind: "reference", name: target.interfaceName };
         }
-        if (field.includes("{{")) {
-          type = { kind: "primitive", name: "string" };
-          continue;
-        }
-        const target =
-          file !== undefined
-            ? fileNames?.get(collection)?.get(file)
-            : collectionNames
-              ? collectionNames.get(collection)
-              : collection;
-        if (target === undefined || !interfaces.has(target)) {
-          type = { kind: "primitive", name: "any" };
-          continue;
-        }
-        const reference =
-          file === undefined ? `${collection}/${field}` : `${collection}/${file}/${field}`;
-        if (visited.has(reference)) {
-          throw new Error(`Circular relation: ${[...visited, reference].join(" -> ")}`);
-        }
-        visited.add(reference);
-        // Resolve the target before continuing the enclosing field path.
-        paths.push({
-          reference,
-          keys: field.split("."),
-          index: 0,
-          name: target,
-          outerDimensions: dimensions,
-        });
-        dimensions = 0;
-        type = { kind: "reference", name: target };
-        continue;
       }
 
-      const path = paths.at(-1);
-      if (!path) break;
-      if (path.index === path.keys.length) {
+      const path = paths.current();
+      if (!path) return wrapArrays(type, arrayDepth);
+
+      const key = path.keys.next();
+      if (key.done) {
+        // Wildcards in this path cannot consume arrays from the enclosing path.
         paths.pop();
-        visited.delete(path.reference);
-        dimensions += path.outerDimensions;
-        continue;
+        arrayDepth += path.outerArrayDepth;
+      } else if (key.value === "*") {
+        arrayDepth = Math.max(0, arrayDepth - 1);
+      } else {
+        arrayDepth = 0;
+        type = resolveProperty(path, type, key.value);
       }
-
-      const key = path.keys[path.index++];
-      if (key === "*") {
-        if (dimensions > 0) dimensions--;
-        continue;
-      }
-      dimensions = 0;
-      if (type.kind === "reference") path.name = type.name;
-      const property = interfaces.get(path.name)?.get(key);
-      // Flattened paths can name an interface without an explicit property.
-      path.name = `${path.name}${delimiter}${key}`;
-      type = property ?? getInterfaceReferenceOrAny(path.name);
     }
-
-    let result: ResolvedType = type;
-    for (let i = 0; i < dimensions; i++) result = { kind: "array", item: result };
-    return result;
-  };
+  }
 
   return definitions.map((definition) => {
     if (definition.kind === "alias") {
