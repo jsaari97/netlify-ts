@@ -1,3 +1,4 @@
+import { propertyKey } from "./transform.js";
 import { DEFAULT_DELIMITER } from "../constants.js";
 
 export const resolveRelations =
@@ -22,7 +23,8 @@ export const resolveRelations =
 
           const slug = fieldSlugs[0];
 
-          const fieldRegex = new RegExp(`\\s${slug}\\??:\\s(.*?);`);
+          const key = propertyKey(slug).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+          const fieldRegex = new RegExp(`\\s${key}\\??:\\s(.*?);`);
           const [, relationType] = targetCollection?.match(fieldRegex) ?? ["", defaultValue];
 
           if (relationType.match(/^~/)) {

@@ -28,6 +28,9 @@ export const toCapitalized = (str: string) =>
 export const toDelimiter = (str: string, delimiter: string) =>
   str.replace(/[^a-z\d]+/gi, delimiter);
 
+export const propertyKey = (name: string): string =>
+  /^[a-zA-Z_$][\w$]*$/.test(name) ? name : JSON.stringify(name);
+
 export const wrapEnum = (item: number | string): string =>
   typeof item === "number" ? `${item}` : `"${item}"`;
 
@@ -79,7 +82,7 @@ export const zip =
 export const insertTypeKey =
   (key: string) =>
   ([value, type]: [string, string]): string =>
-    type.replace("{", `{ ${key}: ${value};`);
+    type.replace("{", `{ ${propertyKey(key)}: ${value};`);
 
 type TypeArray = [string[], string[]];
 
@@ -100,6 +103,7 @@ export const transformType =
     delimiter = DEFAULT_DELIMITER,
   }: TransformState = {}) =>
   (types: TypeArray, widget: Widget): TypeArray => {
+    const fieldKey = propertyKey(widget.name);
     const required = !widget.required ? "?" : "";
     const multiple = widget.multiple ? "[]" : "";
 
@@ -117,7 +121,7 @@ export const transformType =
       if (typeof widget.type === "string") {
         const optional = widget.type.includes("?") ? "?" : "";
 
-        const key = `${widget.name}${required || optional}`;
+        const key = `${fieldKey}${required || optional}`;
         const value = `${optional ? widget.type.replace("?", "") : widget.type}${multiple}`;
 
         return [[...types[0], `${key}: ${value};`], types[1]];
@@ -134,15 +138,17 @@ export const transformType =
       // check if nested and how deep
       const { depth, optional } = nestedDepth(widget);
 
-      const propRegex = new RegExp(`^${widget.type.name}`);
+      const childKey = propertyKey(widget.type.name);
 
       return [
         [
           ...types[0],
           ...child[0].map((prop) =>
-            prop
-              .replace(propRegex, `${widgetName}${optional ? "?" : ""}`)
-              .replace("[]", "[]".repeat(depth)),
+            (
+              fieldKey +
+              (optional ? "?" : "") +
+              prop.slice(childKey.length).replace(/^\?/, "")
+            ).replace("[]", "[]".repeat(depth)),
           ),
         ],
         [...types[1], ...child[1]],
@@ -152,14 +158,14 @@ export const transformType =
 
       // resolve to string array if list is empty
       if (!iterator.length) {
-        return [[...types[0], `${widget.name}${required}: string[];`], types[1]];
+        return [[...types[0], `${fieldKey}${required}: string[];`], types[1]];
       }
 
       // check if enum list
       if (typeof iterator[0] === "string" || typeof iterator[0] === "number") {
         const enumName = getName(`${name}_options`, capitalize, delimiter);
         return [
-          [...types[0], `${widget.name}${required}: ${enumName}${multiple};`],
+          [...types[0], `${fieldKey}${required}: ${enumName}${multiple};`],
           [
             ...types[1],
             `type ${enumName} = ${(iterator as (string | number)[]).map(wrapEnum).join(" | ")};`,
@@ -196,7 +202,7 @@ export const transformType =
         const typeValues = zip(typeNames.map(wrapEnum));
 
         return [
-          [...types[0], `${widget.name}${required}: (${names.map(pullType).join(" | ")})[];`],
+          [...types[0], `${fieldKey}${required}: (${names.map(pullType).join(" | ")})[];`],
           [...types[1], ...rest, ...typeValues(interfaces).map(insertTypeKey(typeKey))],
         ];
       }
@@ -221,7 +227,7 @@ export const transformType =
       );
 
       return [
-        [...types[0], `${widget.name}${required}: ${name}${multiple};`],
+        [...types[0], `${fieldKey}${required}: ${name}${multiple};`],
         [...types[1], ...interfaces, `interface ${name} { ${fields.join(" ")} }`],
       ];
     }

@@ -3,6 +3,37 @@ import { loadConfig } from "./input.js";
 import { generateTypes, hasExternalMediaLibrary } from "./generate.js";
 
 describe("Output testing", () => {
+  it("preserves hyphenated field names and resolves relations to them", () => {
+    const types = generateTypes({
+      collections: [
+        {
+          name: "posts",
+          widget: "root",
+          fields: [
+            { name: "post-id", widget: "number", required: false },
+            { name: "post-title", widget: "string" },
+            {
+              name: "related-post",
+              widget: "relation",
+              collection: "posts",
+              value_field: "post-id",
+            },
+            {
+              name: "post-info",
+              widget: "object",
+              fields: [{ name: "is-new", widget: "boolean" }],
+            },
+          ],
+        },
+      ],
+    });
+    expect(types).toContain('"post-id"?: number;');
+    expect(types).toContain('"post-title": string;');
+    expect(types).toContain('"related-post": number;');
+    expect(types).toContain('"post-info": posts_post_info;');
+    expect(types).toContain('"is-new": boolean;');
+  });
+
   it("should parse kitchen sink correctly", () => {
     const config = loadConfig("kitchen-sink.yml");
 
