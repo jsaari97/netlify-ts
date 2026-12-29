@@ -77,22 +77,24 @@ fs.writeFileSync("cms-types.ts", types);
 
 # Options
 
-| Option     | Default | Description                                  |
-| ---------- | ------- | -------------------------------------------- |
-| label      | `true`  | Use 'label_singular' or 'label' as type name |
-| capitalize | `false` | Capitalize type names                        |
-| delimiter  | `_`     | Type name delimiter, e.g. 'Posts_Author'     |
+| Option     | Default | Description |
+| ---------- | ------- | ----------- |
+| label      | `false` | Use `label_singular`, then `label`, then `name` for type names. |
+| capitalize | `false` | Capitalize type names. |
+| delimiter  | `_`     | Separate parts of a type name, as in `Posts_Author`. |
+
+The CLI and API use collection names by default. To keep the CLI output from version 3, add `--label`.
 
 ## CLI example
 
 ```bash
-npx netlify-ts config.yml --capitalize
+npx netlify-ts config.yml --label --capitalize
 ```
 
 ### Code example
 
 ```javascript
-createNetlifyTypes("config.yml", { capitalize: true });
+createNetlifyTypes("config.yml", { label: true, capitalize: true });
 ```
 
 # License

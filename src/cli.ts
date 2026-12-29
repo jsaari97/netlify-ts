@@ -1,7 +1,7 @@
 import yargs from "yargs/yargs";
 import { hideBin } from "yargs/helpers";
 import ora from "ora";
-import { DEFAULT_DELIMITER, OUTPUT_FILENAME } from "./constants.js";
+import { DEFAULT_DELIMITER, DEFAULT_LABEL, OUTPUT_FILENAME } from "./constants.js";
 import { outputFile } from "./output.js";
 import { loadConfig } from "./input.js";
 import { generateTypes } from "./generate.js";
@@ -17,7 +17,7 @@ const args = yargs(hideBin(process.argv))
   .command<CommandArguments>("* <input> [output]", "Output generated types from input")
   .option("label", {
     demandOption: false,
-    default: true,
+    default: DEFAULT_LABEL,
     describe: `use 'label_singular' or 'label' as interface name`,
     type: "boolean",
   })
@@ -54,7 +54,7 @@ export const run = async (): Promise<void> => {
         : typeof positionalOutput === "string"
           ? positionalOutput
           : OUTPUT_FILENAME;
-    const label = typeof parsed.label === "boolean" ? parsed.label : true;
+    const label = typeof parsed.label === "boolean" ? parsed.label : DEFAULT_LABEL;
     const capitalize = typeof parsed.capitalize === "boolean" ? parsed.capitalize : false;
     const delimiter = typeof parsed.delimiter === "string" ? parsed.delimiter : DEFAULT_DELIMITER;
 

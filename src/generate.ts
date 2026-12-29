@@ -1,4 +1,4 @@
-import { DEFAULT_DELIMITER } from "./constants.js";
+import { DEFAULT_DELIMITER, DEFAULT_LABEL } from "./constants.js";
 import { getWidgetName } from "./widget/transform.js";
 import { pullCollection } from "./collection.js";
 import { appendExport, formatType } from "./output.js";
@@ -8,7 +8,7 @@ import type { NetlifyCMSConfig, NetlifyTsOptions } from "./types.js";
 export const generateTypes = (config: NetlifyCMSConfig, options: NetlifyTsOptions = {}): string => {
   const externalMediaLibrary = hasExternalMediaLibrary(config);
 
-  const { label = false, capitalize = false, delimiter = DEFAULT_DELIMITER } = options;
+  const { label = DEFAULT_LABEL, capitalize = false, delimiter = DEFAULT_DELIMITER } = options;
   const widgets = config.collections
     .flatMap(pullCollection)
     .map(resolveWidget({ externalMediaLibrary }));

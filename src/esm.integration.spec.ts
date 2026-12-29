@@ -1,3 +1,4 @@
+import createNetlifyTypes from "./index.js";
 import { beforeAll, describe, expect, it, onTestFinished } from "vitest";
 import { spawnSync } from "node:child_process";
 import {
@@ -62,7 +63,9 @@ describe("ESM integration", () => {
     const result = runNode([runScript, configPath, "types.ts"], workdir);
 
     expect(result.status, result.stderr).toBe(0);
-    expect(readFileSync(path.join(workdir, "types.ts"), "utf8")).toContain("export interface");
+    expect(readFileSync(path.join(workdir, "types.ts"), "utf8")).toBe(
+      createNetlifyTypes(configPath),
+    );
 
     const compiler = runNode(
       [
@@ -75,6 +78,19 @@ describe("ESM integration", () => {
       workdir,
     );
     expect(compiler.status, compiler.stdout + compiler.stderr).toBe(0);
+  });
+
+  it.each([
+    ["--label", true],
+    ["--no-label", false],
+  ] as const)("matches the API output with %s", (flag, label) => {
+    const workdir = createWorkdir();
+    const result = runNode([runScript, configPath, "types.ts", flag], workdir);
+
+    expect(result.status, result.stderr).toBe(0);
+    expect(readFileSync(path.join(workdir, "types.ts"), "utf8")).toBe(
+      createNetlifyTypes(configPath, { label }),
+    );
   });
 
   it("reports a missing input file and exits with an error", () => {

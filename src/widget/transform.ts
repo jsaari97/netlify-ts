@@ -1,4 +1,4 @@
-import { DEFAULT_DELIMITER } from "../constants.js";
+import { DEFAULT_DELIMITER, DEFAULT_LABEL } from "../constants.js";
 import type { Widget } from "../types.js";
 
 export const getName = (name: string, capitalize: boolean, delimiter: string) =>
@@ -98,7 +98,7 @@ export interface TransformState {
 export const transformType =
   ({
     prefix = "",
-    label = false,
+    label = DEFAULT_LABEL,
     capitalize = false,
     delimiter = DEFAULT_DELIMITER,
   }: TransformState = {}) =>
