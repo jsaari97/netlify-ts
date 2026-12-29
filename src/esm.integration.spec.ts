@@ -170,12 +170,23 @@ describe("ESM integration", () => {
     expect(result.stderr).toContain("\\u001b");
   });
 
-  it("exits with an error when the output file is a directory", () => {
+  it("writes the default file inside an existing directory with a period", () => {
     const workdir = createWorkdir();
-    mkdirSync(path.join(workdir, "types.ts"));
-    const result = runNode([runScript, configPath, "types.ts"], workdir);
+    const directory = path.join(workdir, "generated.v4");
+    mkdirSync(directory);
+    const result = runNode([runScript, configPath, directory], workdir);
+    expect(result.status, result.stderr).toBe(0);
+    expect(readFileSync(path.join(directory, "netlify-types.ts"), "utf8")).toBe(
+      createNetlifyTypes(configPath),
+    );
+  });
 
-    expect(result.stderr).toContain("types.ts");
+  it("exits with an error when a directory blocks the default output file", () => {
+    const workdir = createWorkdir();
+    mkdirSync(path.join(workdir, "netlify-types.ts"));
+    const result = runNode([runScript, configPath, "."], workdir);
+
+    expect(result.stderr).toContain("netlify-types.ts");
     expect(result.status).toBe(1);
   });
 

@@ -119,8 +119,14 @@ function resolveListType(field: ListField, options: ResolveOptions): WidgetType 
 
 function resolveSelectType(field: SelectField): WidgetType {
   if (!field.options.length) return primitive("string");
-  const options = field.options.map((option) =>
-    typeof option === "object" ? option.value : option,
-  );
+  const options = field.options.map((option, index) => {
+    const value = typeof option === "object" ? option?.value : option;
+    if (typeof value !== "string" && !Number.isFinite(value)) {
+      throw new Error(
+        `Select field "${field.name}" requires a string or finite number at options[${index}].`,
+      );
+    }
+    return value;
+  });
   return { kind: "select", options };
 }

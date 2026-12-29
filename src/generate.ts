@@ -9,13 +9,23 @@ import { buildDefinitions, resolveRelations, resolveWidget } from "./widget.js";
 
 const validateDefinitions = (definitions: readonly Definition[]): void => {
   const names = new Set<string>();
-  for (const { name } of definitions) {
+  for (const definition of definitions) {
+    const { name } = definition;
     if (names.has(name)) {
       throw new Error(
         `Duplicate generated type name "${name}". Rename a collection or field, or change the naming options.`,
       );
     }
     names.add(name);
+    if (definition.kind === "interface") {
+      const fields = new Set<string>();
+      for (const property of definition.properties) {
+        if (fields.has(property.name)) {
+          throw new Error(`Duplicate field "${property.name}" in "${name}".`);
+        }
+        fields.add(property.name);
+      }
+    }
   }
 };
 

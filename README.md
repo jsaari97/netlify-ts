@@ -51,7 +51,7 @@ This generates a `netlify-types.ts` file in the project root containing types fo
 
 ### Custom output location
 
-You can also specify a custom output location by providing a second optional parameter. Omitting the filename outputs a file in the given directory with the default filename (`netlify-types.ts`).
+You can also specify a custom output location by providing a second optional parameter. Omitting the filename outputs a file in the given directory with the default filename (`netlify-types.ts`). If a new directory name contains a period, add a trailing slash (for example, `generated.v4/`).
 
 ```bash
 npx netlify-ts config.yml src/my-types.ts

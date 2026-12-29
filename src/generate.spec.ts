@@ -553,3 +553,43 @@ describe("File collection relations", () => {
     );
   });
 });
+
+it("rejects duplicate properties in a nested interface", () => {
+  const fields: Field[] = [
+    { name: "details", widget: "object", fields: [{ name: "title" }, { name: "title" }] },
+  ];
+  expect(() => generateTypes({ collections: [{ name: "posts", fields }] })).toThrow(
+    'Duplicate field "title" in "posts_details"',
+  );
+});
+
+it("continues a field path through a relation to a list", () => {
+  const fields: Field[] = [
+    { name: "authors", widget: "list", fields: [{ name: "id", widget: "number" }] },
+    { name: "links", widget: "relation", collection: "posts", value_field: "authors" },
+    { name: "authorId", widget: "relation", collection: "posts", value_field: "links.*.id" },
+    { name: "author", widget: "relation", collection: "posts", value_field: "links.*" },
+  ];
+  const types = generateTypes({ collections: [{ name: "posts", fields }] });
+  expect(types).toContain("authorId: number;");
+  expect(types).toContain("author: posts_authors;");
+});
+
+it("does not use a generated label as a collection name", () => {
+  const fields: Field[] = [
+    { name: "id", widget: "number" },
+    { name: "link", widget: "relation", collection: "Articles", value_field: "id" },
+  ];
+  expect(
+    generateTypes({ collections: [{ name: "posts", label: "Articles", fields }] }, { label: true }),
+  ).toContain("link: any;");
+});
+
+it.each([Infinity, -Infinity, NaN])("rejects non-finite select values (%s)", (value) => {
+  for (const option of [value, { label: "invalid", value }]) {
+    const fields: Field[] = [{ name: "status", widget: "select", options: [option] }];
+    expect(() => generateTypes({ collections: [{ name: "posts", fields }] })).toThrow(
+      'Select field "status"',
+    );
+  }
+});

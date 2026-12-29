@@ -74,3 +74,8 @@ describe("File outputting", () => {
     expect(unlinkSpy).toHaveBeenCalledWith(temporary);
   });
 });
+
+it("recognizes a trailing separator on a new directory with a period", () => {
+  outputFile("generated.v4/", "dummy data");
+  expectWrittenAtomically(path.resolve("generated.v4", OUTPUT_FILENAME));
+});

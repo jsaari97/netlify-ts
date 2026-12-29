@@ -14,7 +14,12 @@ const isSameFile = (inputPath: string, outputPath: string): boolean => {
 
 export const outputFile = (outputPath: string, data: string, inputPath?: string): void => {
   const target = path.resolve(outputPath);
-  const file = path.extname(target) ? target : path.join(target, OUTPUT_FILENAME);
+  const directory =
+    !path.extname(target) ||
+    outputPath.endsWith("/") ||
+    outputPath.endsWith(path.sep) ||
+    fs.lstatSync(target, { throwIfNoEntry: false })?.isDirectory();
+  const file = directory ? path.join(target, OUTPUT_FILENAME) : target;
   fs.mkdirSync(path.dirname(file), { recursive: true });
 
   if (inputPath && isSameFile(inputPath, file)) {
