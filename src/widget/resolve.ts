@@ -49,46 +49,11 @@ export const resolveType = (field: Field, options: ResolveOptions = {}): Widget[
     case "boolean":
       return "boolean";
     case "code":
-      if (field.output_code_only) {
-        return "string";
-      }
-
-      const { code = "code", lang = "lang" } = field.keys || {};
-
-      return [
-        { name: code, required: true, multiple: false, type: "string" },
-        { name: lang, required: true, multiple: false, type: "string" },
-      ];
+      return resolveCodeType(field);
     case "list":
-      if (field.field) {
-        return resolveWidget(options)(field.field);
-      }
-
-      if (field.fields?.length) {
-        return field.fields.map(resolveWidget(options));
-      }
-
-      if (field.types?.length) {
-        const typeKey = field.typeKey || "type";
-        for (const variant of field.types) {
-          if (variant.fields.some((child) => child.name === typeKey)) {
-            throw new Error(
-              `Field "${field.name}.${variant.name}.${typeKey}" conflicts with the list type key. Rename the field or change typeKey.`,
-            );
-          }
-        }
-        return { kind: "typedList", typeKey, variants: field.types.map(resolveWidget(options)) };
-      }
-
-      return "string";
+      return resolveListType(field, options);
     case "select":
-      if (!field.options.length) return "string";
-      return {
-        kind: "select",
-        options: field.options.map((option) =>
-          typeof option === "object" ? option.value : option,
-        ),
-      };
+      return resolveSelectType(field);
     case "object":
     case "root":
       return field.fields?.map(resolveWidget(options));
@@ -99,3 +64,42 @@ export const resolveType = (field: Field, options: ResolveOptions = {}): Widget[
       return "any";
   }
 };
+
+type CodeField = Extract<Field, { widget: "code" }>;
+type ListField = Extract<Field, { widget: "list" }>;
+type SelectField = Extract<Field, { widget: "select" }>;
+
+function resolveCodeType(field: CodeField): Widget["type"] {
+  if (field.output_code_only) return "string";
+
+  const { code = "code", lang = "lang" } = field.keys ?? {};
+  return [
+    { name: code, required: true, multiple: false, type: "string" },
+    { name: lang, required: true, multiple: false, type: "string" },
+  ];
+}
+
+function resolveListType(field: ListField, options: ResolveOptions): Widget["type"] {
+  const resolveChild = resolveWidget(options);
+  if (field.field) return resolveChild(field.field);
+  if (field.fields?.length) return field.fields.map(resolveChild);
+  if (!field.types?.length) return "string";
+
+  const typeKey = field.typeKey || "type";
+  for (const variant of field.types) {
+    if (variant.fields.some((child) => child.name === typeKey)) {
+      throw new Error(
+        `Field "${field.name}.${variant.name}.${typeKey}" conflicts with the list type key. Rename the field or change typeKey.`,
+      );
+    }
+  }
+  return { kind: "typedList", typeKey, variants: field.types.map(resolveChild) };
+}
+
+function resolveSelectType(field: SelectField): Widget["type"] {
+  if (!field.options.length) return "string";
+  const options = field.options.map((option) =>
+    typeof option === "object" ? option.value : option,
+  );
+  return { kind: "select", options };
+}
