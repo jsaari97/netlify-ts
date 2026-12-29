@@ -3,6 +3,32 @@ import { loadConfig } from "./input.js";
 import { generateTypes, hasExternalMediaLibrary } from "./generate.js";
 
 describe("Output testing", () => {
+  it.each([false, true])(
+    "prefixes numeric collection names and references (label: %s)",
+    (label) => {
+      const types = generateTypes(
+        {
+          collections: [
+            {
+              name: "2026news",
+              label: "2026news",
+              widget: "root",
+              fields: [
+                { name: "id", widget: "number" },
+                { name: "related", widget: "relation", collection: "2026news", value_field: "*" },
+                { name: "info", widget: "object", fields: [{ name: "title", widget: "string" }] },
+              ],
+            },
+          ],
+        },
+        { label, delimiter: "" },
+      );
+      expect(types).toContain("export interface _2026news {");
+      expect(types).toContain("related: _2026news;");
+      expect(types).toContain("info: _2026newsinfo;");
+    },
+  );
+
   it.each([
     [{ label: true }, "Writer", "Writer_ContactInfo"],
     [{ capitalize: true }, "Authors", "Authors_Profile"],

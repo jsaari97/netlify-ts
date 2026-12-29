@@ -1,8 +1,10 @@
 import { DEFAULT_DELIMITER, DEFAULT_LABEL } from "../constants.js";
 import type { Widget } from "../types.js";
 
-export const getName = (name: string, capitalize: boolean, delimiter: string) =>
-  toDelimiter(capitalize ? toCapitalized(name) : name, delimiter);
+export const getName = (name: string, capitalize: boolean, delimiter: string) => {
+  const identifier = toDelimiter(capitalize ? toCapitalized(name) : name, delimiter);
+  return /^[$_\p{ID_Start}]/u.test(identifier) ? identifier : `_${identifier}`;
+};
 
 export const getWidgetName = (
   widget: Widget,
