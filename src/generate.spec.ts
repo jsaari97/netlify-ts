@@ -3,6 +3,55 @@ import { loadConfig } from "./input.js";
 import { generateTypes, hasExternalMediaLibrary } from "./generate.js";
 
 describe("Output testing", () => {
+  it.each([
+    [{ label: true }, "Writer", "Writer_ContactInfo"],
+    [{ capitalize: true }, "Authors", "Authors_Profile"],
+    [{ label: true, capitalize: true, delimiter: "" }, "Writer", "WriterContactInfo"],
+  ] as const)("resolves relations with naming options %j", (options, author, profile) => {
+    const relation = (name: string, value_field: string) => ({
+      name,
+      widget: "relation" as const,
+      collection: "authors",
+      value_field,
+    });
+    const types = generateTypes(
+      {
+        collections: [
+          {
+            name: "posts",
+            widget: "root",
+            fields: [
+              relation("author", "id"),
+              relation("record", "*"),
+              relation("authorVerified", "profile.verified"),
+              relation("details", "profile.*"),
+            ],
+          },
+          {
+            name: "authors",
+            label_singular: "Writer",
+            widget: "root",
+            fields: [
+              { name: "id", widget: "number" },
+              {
+                name: "profile",
+                label: "Contact Info",
+                widget: "object",
+                fields: [{ name: "verified", widget: "boolean" }],
+              },
+            ],
+          },
+        ],
+      },
+      options,
+    );
+
+    expect(types).toContain("author: number;");
+    expect(types).toContain(`record: ${author};`);
+    expect(types).toContain("authorVerified: boolean;");
+    expect(types).toContain(`details: ${profile};`);
+  });
+
   it("escapes quotes, backslashes and line breaks in select options", () => {
     const types = generateTypes({
       collections: [

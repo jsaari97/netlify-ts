@@ -1,3 +1,5 @@
+import { DEFAULT_DELIMITER } from "./constants.js";
+import { getWidgetName } from "./widget/transform.js";
 import { pullCollection } from "./collection.js";
 import { appendExport, formatType } from "./output.js";
 import { resolveRelations, resolveWidget, transformType } from "./widget.js";
@@ -6,19 +8,18 @@ import type { NetlifyCMSConfig, NetlifyTsOptions } from "./types.js";
 export const generateTypes = (config: NetlifyCMSConfig, options: NetlifyTsOptions = {}): string => {
   const externalMediaLibrary = hasExternalMediaLibrary(config);
 
-  return config.collections
+  const { label = false, capitalize = false, delimiter = DEFAULT_DELIMITER } = options;
+  const widgets = config.collections
     .flatMap(pullCollection)
-    .map(resolveWidget({ externalMediaLibrary }))
-    .reduce(
-      transformType({
-        label: !!options.label,
-        capitalize: !!options.capitalize,
-        delimiter: options.delimiter,
-      }),
-      [[], []],
-    )
+    .map(resolveWidget({ externalMediaLibrary }));
+  const collectionNames = new Map(
+    widgets.map((widget) => [widget.name, getWidgetName(widget, label, capitalize, delimiter)]),
+  );
+
+  return widgets
+    .reduce(transformType(options), [[], []])
     .flat()
-    .map(resolveRelations({ delimiter: options.delimiter }))
+    .map(resolveRelations({ collectionNames, delimiter }))
     .map(formatType)
     .map(appendExport)
     .join("\n\n")

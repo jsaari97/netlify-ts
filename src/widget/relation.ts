@@ -1,8 +1,8 @@
-import { propertyKey } from "./transform.js";
 import { DEFAULT_DELIMITER } from "../constants.js";
+import { propertyKey } from "./transform.js";
 
 export const resolveRelations =
-  ({ delimiter = DEFAULT_DELIMITER } = {}) =>
+  ({ collectionNames = new Map<string, string>(), delimiter = DEFAULT_DELIMITER } = {}) =>
   (type: string, _i: number, typeArray: string[]): string => {
     // Match quoted strings first so their contents cannot become relation references.
     const token = /"(?:[^"\\]|\\.)*"|~.*?(?=;|\[)/g;
@@ -31,14 +31,14 @@ export const resolveRelations =
           .filter((s, i, a) => !(s === "*" && i !== a.length - 1));
 
         const walker = (collection: string, defaultValue: string): string => {
-          const collectionRegex = new RegExp(`^interface\\s${collection}\\s`);
-          const targetCollection = typeArray.find((t) => t.match(collectionRegex));
+          const targetCollection = typeArray.find((t) => t.startsWith(`interface ${collection} `));
 
           const slug = fieldSlugs[0];
 
           const key = propertyKey(slug).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
           const fieldRegex = new RegExp(`\\s${key}\\??:\\s(.*?);`);
-          const [, relationType] = targetCollection?.match(fieldRegex) ?? ["", defaultValue];
+          const fieldType = targetCollection?.match(fieldRegex)?.[1];
+          const relationType = fieldType ?? defaultValue;
 
           if (relationType.match(/^~/)) {
             return resolveType(relationType);
@@ -52,10 +52,12 @@ export const resolveRelations =
             return relationType;
           }
 
-          return walker(`${collection}${delimiter}${fieldSlugs.shift()}`, relationType);
+          fieldSlugs.shift();
+          const nested = fieldType?.replace(/(\[\])+$/, "") ?? `${collection}${delimiter}${slug}`;
+          return walker(nested, relationType);
         };
 
-        return walker(collectionName, "any");
+        return walker(collectionNames.get(collectionName) ?? collectionName, "any");
       };
 
       return resolveType(match);

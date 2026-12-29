@@ -114,8 +114,8 @@ describe("resolveRelation", () => {
       "interface posts { author__location: ~authors/location.*; }",
     ];
 
-    expect(input.map(resolveRelations({ delimiter: "-" }))[input.length - 1]).toEqual(
-      "interface posts { author__location: authors-location; }",
+    expect(input.map(resolveRelations({ delimiter: "__" }))[input.length - 1]).toEqual(
+      "interface posts { author__location: authors__location; }",
     );
   });
 
