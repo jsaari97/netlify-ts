@@ -11,7 +11,14 @@ export const resolveRelations =
         return match;
       }
 
+      const visited = new Set<string>();
       const resolveType = (relationType: string) => {
+        const reference = relationType.slice(1);
+        if (visited.has(reference)) {
+          throw new Error(`Circular relation: ${[...visited, reference].join(" -> ")}`);
+        }
+        visited.add(reference);
+
         const [, collectionName, fieldPath] = relationType.match(/^~(.*)\/(.*)/) ?? [];
 
         // if string template

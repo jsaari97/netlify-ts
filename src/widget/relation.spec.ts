@@ -119,6 +119,33 @@ describe("resolveRelation", () => {
     );
   });
 
+  it("reports a field that refers to itself", () => {
+    const input = ["interface posts { parent: ~posts/parent; }"];
+
+    expect(() => input.map(resolveRelations())).toThrow(
+      "Circular relation: posts/parent -> posts/parent",
+    );
+  });
+
+  it("reports the path of a cycle across collections", () => {
+    const input = [
+      "interface posts { author: ~authors/post; }",
+      "interface authors { post: ~posts/author; }",
+    ];
+
+    expect(() => input.map(resolveRelations())).toThrow(
+      "Circular relation: authors/post -> posts/author -> authors/post",
+    );
+  });
+
+  it("allows separate fields to refer to the same field in their collection", () => {
+    const input = ["interface posts { id: number; parent: ~posts/id; related: ~posts/id[]; }"];
+
+    expect(input.map(resolveRelations())).toEqual([
+      "interface posts { id: number; parent: number; related: number[]; }",
+    ]);
+  });
+
   it("should throw for malformed relation references", () => {
     const input = [...types, "interface posts { title: string; author: ~authors; }"];
 
