@@ -1,0 +1,138 @@
+import { describe, expect, it } from "vitest";
+import type { InterfaceDefinition, TypeNode, Relation } from "../types/definitions.js";
+import { resolveRelations } from "./resolve-relations.js";
+
+const relation = (collection: string, field: string): Relation => ({
+  kind: "relation",
+  collection,
+  field,
+});
+const array = (item: TypeNode): TypeNode => ({ kind: "array", item });
+const ref = (name: string): TypeNode => ({ kind: "reference", name });
+const object = (name: string, fields: Record<string, TypeNode>): InterfaceDefinition => ({
+  kind: "interface",
+  name,
+  properties: Object.entries(fields).map(([name, type]) => ({ name, required: true, type })),
+});
+const text = { kind: "primitive", name: "string" } as const;
+const number = { kind: "primitive", name: "number" } as const;
+
+describe("Structured relation resolution", () => {
+  const authors = object("authors", {
+    name: text,
+    location: ref("Address"),
+    status: ref("Status"),
+    publisher: relation("publishers", "name"),
+    images: array(ref("Image")),
+    "a; b": number,
+  });
+  const targets = [
+    authors,
+    object("Address", { zip: number }),
+    object("Image", { url: text }),
+    object("publishers", { name: text }),
+  ];
+
+  it.each([
+    ["name", text],
+    ["location.zip", number],
+    ["*", ref("authors")],
+    ["location.*", ref("Address")],
+    ["publisher", text],
+    ["status", ref("Status")],
+    ["images.*.url", text],
+    ["images.*", ref("Image")],
+    ["{{slug}}", text],
+    ["a; b", number],
+    ["unknown", { kind: "primitive", name: "any" }],
+  ] as const)("resolves %s by field name", (field, expected) => {
+    const source = object("posts", { author: relation("authors", field) });
+    expect(resolveRelations([source, ...targets])[0]).toEqual(
+      object("posts", { author: expected }),
+    );
+  });
+
+  it("preserves literal values, optional flags and keys that look like references", () => {
+    const source = object("posts", {
+      "~key": { kind: "literal", value: "~authors/name" },
+      author: relation("authors", "name"),
+    });
+    source.properties[1].required = false;
+    const original = structuredClone(source);
+    expect(resolveRelations([source, authors])[0]).toEqual({
+      ...source,
+      properties: [source.properties[0], { name: "author", required: false, type: text }],
+    });
+    expect(source).toEqual(original);
+  });
+
+  it("uses mapped collection names and follows explicit references across delimiters", () => {
+    const source = object("posts", { city: relation("writers", "address.city") });
+    const result = resolveRelations(
+      [
+        source,
+        object("Writer", { address: ref("Writer__Address") }),
+        object("Writer__Address", { city: text }),
+      ],
+      {
+        collectionNames: new Map([["writers", "Writer"]]),
+        delimiter: "__",
+      },
+    );
+    expect(result[0]).toEqual(object("posts", { city: text }));
+  });
+
+  it("handles list relations and chained arrays independently", () => {
+    const names = relation("posts", "names");
+    const input = object("posts", {
+      names: array(relation("authors", "name")),
+      other: names,
+      groups: array(names),
+      urls: array(relation("authors", "images.*.url")),
+    });
+    expect(resolveRelations([input, ...targets])[0]).toEqual(
+      object("posts", {
+        names: array(text),
+        other: array(text),
+        groups: array(array(text)),
+        urls: array(text),
+      }),
+    );
+  });
+
+  it.each([false, true])("rejects self references (multiple: %s)", (multiple) => {
+    const self = relation("posts", "parent");
+    expect(() =>
+      resolveRelations([object("posts", { parent: multiple ? array(self) : self })]),
+    ).toThrow("Circular relation: posts/parent -> posts/parent");
+  });
+
+  it("reports the complete path of a cycle across collections", () => {
+    const posts = object("posts", { author: relation("authors", "post") });
+    const writers = object("authors", { post: relation("posts", "author") });
+    expect(() => resolveRelations([posts, writers])).toThrow(
+      "Circular relation: authors/post -> posts/author -> authors/post",
+    );
+  });
+
+  it("allows independent references within a collection", () => {
+    const id = relation("posts", "id");
+    const posts = object("posts", { id: number, parent: id, related: array(id) });
+    expect(resolveRelations([posts])[0]).toEqual(
+      object("posts", { id: number, parent: number, related: array(number) }),
+    );
+  });
+
+  it("resolves deep paths without recursive calls", () => {
+    const path = "parent.".repeat(10000) + "id";
+    const category = object("category", { parent: ref("category"), id: number });
+    const posts = object("posts", { categoryId: relation("category", path) });
+    expect(resolveRelations([category, posts])[1]).toEqual(object("posts", { categoryId: number }));
+  });
+
+  it("rejects missing field names", () => {
+    expect(() => resolveRelations([object("posts", { author: relation("authors", "") })])).toThrow(
+      "Invalid relation reference",
+    );
+  });
+});
