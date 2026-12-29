@@ -3,60 +3,64 @@ import type { Field } from "./types.js";
 type UnknownRecord = Record<string, unknown>;
 
 const isRecord = (value: unknown): value is UnknownRecord =>
-  typeof value === "object" && value !== null;
+  typeof value === "object" && value !== null && !Array.isArray(value);
 
 const isArray = (value: unknown): value is unknown[] => Array.isArray(value);
 
 const nameOf = (record: UnknownRecord): string | undefined =>
   typeof record.name === "string" ? record.name : undefined;
 
-// Field entries come from parsed YAML and are only shape-checked at the array level.
-const fieldsOf = (record: UnknownRecord): Field[] | undefined =>
-  Array.isArray(record.fields) ? (record.fields as Field[]) : undefined;
-
-const toRootField = (record: UnknownRecord, name: string, fields: Field[]): Field => ({
-  ...record,
-  name,
-  widget: "root",
-  fields,
-});
-
-const pullFile = (file: unknown, collectionName: string | undefined): Field => {
-  const record = isRecord(file) ? file : undefined;
-  const fields = record ? fieldsOf(record) : undefined;
-
-  if (!record || !fields) {
-    const fileName = record ? nameOf(record) : undefined;
-    throw new Error(
-      `File "${fileName}" in collection "${collectionName}" must have a fields array.`,
-    );
+function validateField(field: unknown, path: string, variant = false): void {
+  if (!isRecord(field) || nameOf(field) === undefined) {
+    throw new Error(`${path} must be an object with a name string.`);
   }
 
-  const fileName = nameOf(record);
-  if (fileName === undefined) {
+  if (variant || field.widget === "object" || field.widget === "root") {
+    validateFields(field.fields, `${path}.fields`);
+  } else if (field.widget === "list") {
+    if (field.field !== undefined) validateField(field.field, `${path}.field`);
+    if (field.fields !== undefined) validateFields(field.fields, `${path}.fields`);
+    if (field.types !== undefined) validateFields(field.types, `${path}.types`, true);
+  }
+}
+
+function validateFields(fields: unknown, path: string, variants = false): void {
+  if (!isArray(fields)) throw new Error(`${path} must be an array.`);
+  for (const [index, field] of fields.entries()) {
+    validateField(field, `${path}[${index}]`, variants);
+  }
+}
+
+const toRootField = (record: UnknownRecord, name: string, context: string): Field => {
+  if (!isArray(record.fields)) throw new Error(`${context} must have a fields array.`);
+  validateFields(record.fields, `${context}.fields`);
+  // Widget-specific options are interpreted by the resolver.
+  return { ...record, name, widget: "root", fields: record.fields as Field[] };
+};
+
+const pullFile = (file: unknown, collectionName: string): Field => {
+  const fileName = isRecord(file) ? nameOf(file) : undefined;
+  if (!isRecord(file) || fileName === undefined) {
     throw new Error(`File in collection "${collectionName}" must have a name string.`);
   }
 
-  return toRootField(record, fileName, fields);
+  return toRootField(file, fileName, `File "${fileName}" in collection "${collectionName}"`);
 };
 
 export const pullCollection = (collection: unknown): Field[] => {
   const record = isRecord(collection) ? collection : {};
   const collectionName = nameOf(record);
-  const files = record.files;
-
-  if (isArray(files)) {
-    return files.map((file) => pullFile(file, collectionName));
-  }
-
-  const fields = fieldsOf(record);
-  if (!fields) {
-    throw new Error(`Collection "${collectionName}" must have a fields or files array.`);
-  }
-
   if (collectionName === undefined) {
     throw new Error("Collection must have a name string.");
   }
 
-  return [toRootField(record, collectionName, fields)];
+  if (isArray(record.files)) {
+    return record.files.map((file) => pullFile(file, collectionName));
+  }
+
+  if (!isArray(record.fields)) {
+    throw new Error(`Collection "${collectionName}" must have a fields or files array.`);
+  }
+
+  return [toRootField(record, collectionName, `Collection "${collectionName}"`)];
 };
