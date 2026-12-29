@@ -11,12 +11,12 @@ describe("resolveRelation", () => {
 
   it("preserves tildes in select options, including text that looks like a relation", () => {
     const options = 'type choices = "~" | "~authors/name" | "about \\"~10\\"";';
-    expect([...types, options].map(resolveRelations()).at(-1)).toBe(options);
+    expect(resolveRelations([...types, options]).at(-1)).toBe(options);
   });
 
   it("resolves relations beside quoted keys and literal values", () => {
     const input = 'interface posts { "~key": "~authors/name"; author: ~authors/name; }';
-    expect([...types, input].map(resolveRelations()).at(-1)).toBe(
+    expect(resolveRelations([...types, input]).at(-1)).toBe(
       'interface posts { "~key": "~authors/name"; author: string; }',
     );
   });
@@ -24,7 +24,7 @@ describe("resolveRelation", () => {
   it("should resolve simple relations", () => {
     const input = [...types, "interface posts { title: string; author?: ~authors/name; }"];
 
-    expect(input.map(resolveRelations())[input.length - 1]).toEqual(
+    expect(resolveRelations(input)[input.length - 1]).toEqual(
       "interface posts { title: string; author?: string; }",
     );
   });
@@ -35,7 +35,7 @@ describe("resolveRelation", () => {
       "interface posts { title: string; author_zip: ~authors/location.zip; }",
     ];
 
-    expect(input.map(resolveRelations())[input.length - 1]).toEqual(
+    expect(resolveRelations(input)[input.length - 1]).toEqual(
       "interface posts { title: string; author_zip: number; }",
     );
   });
@@ -43,7 +43,7 @@ describe("resolveRelation", () => {
   it("should resolve object relations", () => {
     const input = [...types, "interface posts { title: string; author: ~authors/*; }"];
 
-    expect(input.map(resolveRelations())[input.length - 1]).toEqual(
+    expect(resolveRelations(input)[input.length - 1]).toEqual(
       "interface posts { title: string; author: authors; }",
     );
   });
@@ -54,7 +54,7 @@ describe("resolveRelation", () => {
       "interface posts { title: string; author_location: ~authors/location.*; }",
     ];
 
-    expect(input.map(resolveRelations())[input.length - 1]).toEqual(
+    expect(resolveRelations(input)[input.length - 1]).toEqual(
       "interface posts { title: string; author_location: authors_location; }",
     );
   });
@@ -62,7 +62,7 @@ describe("resolveRelation", () => {
   it("should resolve nested relations", () => {
     const input = [...types, "interface posts { title: string; publisher: ~authors/publisher; }"];
 
-    expect(input.map(resolveRelations())[input.length - 1]).toEqual(
+    expect(resolveRelations(input)[input.length - 1]).toEqual(
       "interface posts { title: string; publisher: string; }",
     );
   });
@@ -70,7 +70,7 @@ describe("resolveRelation", () => {
   it("should resolve literal relations", () => {
     const input = [...types, "interface posts { title: string; author_status: ~authors/status; }"];
 
-    expect(input.map(resolveRelations())[input.length - 1]).toEqual(
+    expect(resolveRelations(input)[input.length - 1]).toEqual(
       "interface posts { title: string; author_status: authors_status_options; }",
     );
   });
@@ -82,7 +82,7 @@ describe("resolveRelation", () => {
       "interface posts { title: string; post_image: ~posts/image.*.url; }",
     ];
 
-    expect(input.map(resolveRelations())[input.length - 1]).toEqual(
+    expect(resolveRelations(input)[input.length - 1]).toEqual(
       "interface posts { title: string; post_image: string; }",
     );
   });
@@ -94,7 +94,7 @@ describe("resolveRelation", () => {
       "interface posts { title: string; post_images: ~posts/image.*.url[]; }",
     ];
 
-    expect(input.map(resolveRelations())[input.length - 1]).toEqual(
+    expect(resolveRelations(input)[input.length - 1]).toEqual(
       "interface posts { title: string; post_images: string[]; }",
     );
   });
@@ -102,7 +102,7 @@ describe("resolveRelation", () => {
   it("should resolve template relations", () => {
     const input = [...types, "interface posts { title: string; author: ~authors/{{slug}}; }"];
 
-    expect(input.map(resolveRelations())[input.length - 1]).toEqual(
+    expect(resolveRelations(input)[input.length - 1]).toEqual(
       "interface posts { title: string; author: string; }",
     );
   });
@@ -114,7 +114,7 @@ describe("resolveRelation", () => {
       "interface posts { author__location: ~authors/location.*; }",
     ];
 
-    expect(input.map(resolveRelations({ delimiter: "__" }))[input.length - 1]).toEqual(
+    expect(resolveRelations(input, { delimiter: "__" })[input.length - 1]).toEqual(
       "interface posts { author__location: authors__location; }",
     );
   });
@@ -126,14 +126,14 @@ describe("resolveRelation", () => {
       "interface index { names: ~posts/names; groups: ~posts/names[]; }",
     ];
 
-    expect(input.map(resolveRelations()).at(-1)).toBe(
+    expect(resolveRelations(input).at(-1)).toBe(
       "interface index { names: string[]; groups: string[][]; }",
     );
   });
 
   it("detects cycles through multiple-value relations", () => {
     const input = ["interface posts { related: ~posts/related[]; }"];
-    expect(() => input.map(resolveRelations())).toThrow(
+    expect(() => resolveRelations(input)).toThrow(
       "Circular relation: posts/related -> posts/related",
     );
   });
@@ -141,7 +141,7 @@ describe("resolveRelation", () => {
   it("reports a field that refers to itself", () => {
     const input = ["interface posts { parent: ~posts/parent; }"];
 
-    expect(() => input.map(resolveRelations())).toThrow(
+    expect(() => resolveRelations(input)).toThrow(
       "Circular relation: posts/parent -> posts/parent",
     );
   });
@@ -152,7 +152,7 @@ describe("resolveRelation", () => {
       "interface authors { post: ~posts/author; }",
     ];
 
-    expect(() => input.map(resolveRelations())).toThrow(
+    expect(() => resolveRelations(input)).toThrow(
       "Circular relation: authors/post -> posts/author -> authors/post",
     );
   });
@@ -160,14 +160,23 @@ describe("resolveRelation", () => {
   it("allows separate fields to refer to the same field in their collection", () => {
     const input = ["interface posts { id: number; parent: ~posts/id; related: ~posts/id[]; }"];
 
-    expect(input.map(resolveRelations())).toEqual([
+    expect(resolveRelations(input)).toEqual([
       "interface posts { id: number; parent: number; related: number[]; }",
     ]);
+  });
+
+  it("resolves deep paths without recursive calls", () => {
+    const path = "parent.".repeat(10000) + "id";
+    const input = [
+      "interface category { parent: category; id: number; }",
+      `interface posts { categoryId: ~category/${path}; }`,
+    ];
+    expect(resolveRelations(input).at(-1)).toBe("interface posts { categoryId: number; }");
   });
 
   it("should throw for malformed relation references", () => {
     const input = [...types, "interface posts { title: string; author: ~authors; }"];
 
-    expect(() => input.map(resolveRelations())).toThrow();
+    expect(() => resolveRelations(input)).toThrow("Invalid relation reference");
   });
 });

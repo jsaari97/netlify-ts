@@ -35,8 +35,7 @@ export const generateTypes = (config: NetlifyCMSConfig, options: NetlifyTsOption
     names.add(name);
   }
 
-  return declarations
-    .map(resolveRelations({ collectionNames, delimiter }))
+  return resolveRelations(declarations, { collectionNames, delimiter })
     .map(formatType)
     .map(appendExport)
     .join("\n\n")
