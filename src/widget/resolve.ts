@@ -60,11 +60,11 @@ export const resolveType = (field: Field, options: ResolveOptions = {}): Widget[
         return typeof child.type === "string" && field.field.widget !== "list" ? child.type : child;
       }
 
-      if (field.fields) {
+      if (field.fields?.length) {
         return field.fields.map(resolveWidget(options));
       }
 
-      if (field.types) {
+      if (field.types?.length) {
         const typeKey = field.typeKey || "type";
         for (const variant of field.types) {
           if (variant.fields.some((child) => child.name === typeKey)) {
@@ -78,6 +78,7 @@ export const resolveType = (field: Field, options: ResolveOptions = {}): Widget[
 
       return "string";
     case "select":
+      if (!field.options.length) return "string";
       return field.options.map((option) => (typeof option === "object" ? option.value : option));
     case "object":
     case "root":

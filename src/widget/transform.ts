@@ -170,13 +170,6 @@ export const transformType =
     } else {
       const iterator = widget.type;
 
-      if (!iterator.length) {
-        if (!prefix) {
-          return [types[0], [...types[1], `interface ${widgetName} {}`]];
-        }
-        return [[...types[0], `${fieldKey}${required}: string[];`], types[1]];
-      }
-
       // check if enum list
       if (typeof iterator[0] === "string" || typeof iterator[0] === "number") {
         const enumName = getName(`${name}_options`, capitalize, delimiter);
@@ -224,28 +217,16 @@ export const transformType =
         ];
       }
 
-      // root level collection
-      if (!prefix) {
-        const [fields, interfaces] = (iterator as Widget[]).reduce(
-          transformType({ prefix: widgetName, label, capitalize, delimiter }),
-          empty,
-        );
-
-        return [
-          types[0],
-          [...types[1], ...interfaces, `interface ${widgetName} { ${fields.join(" ")} }`],
-        ];
-      }
-
-      // object field
+      const interfaceName = prefix ? name : widgetName;
       const [fields, interfaces] = (iterator as Widget[]).reduce(
-        transformType({ prefix: name, label, capitalize, delimiter }),
-        [[], []],
+        transformType({ prefix: interfaceName, label, capitalize, delimiter }),
+        empty,
       );
-
-      return [
-        [...types[0], `${fieldKey}${required}: ${name}${multiple};`],
-        [...types[1], ...interfaces, `interface ${name} { ${fields.join(" ")} }`],
-      ];
+      const body = fields.length ? ` ${fields.join(" ")} ` : "";
+      const declaration = `interface ${interfaceName} {${body}}`;
+      const properties = prefix
+        ? [...types[0], `${fieldKey}${required}: ${name}${multiple};`]
+        : types[0];
+      return [properties, [...types[1], ...interfaces, declaration]];
     }
   };

@@ -56,6 +56,26 @@ describe("Output testing", () => {
     expect(types).toContain("tags: string[];");
   });
 
+  it("generates interfaces for empty objects and lists of empty objects", () => {
+    const details: Field = { name: "details", widget: "object", fields: [] };
+    const types = generateTypes({
+      collections: [
+        {
+          name: "posts",
+          widget: "root",
+          fields: [
+            { ...details, required: false },
+            { name: "items", widget: "list", field: details },
+          ],
+        },
+      ],
+    });
+    expect(types).toContain("export interface posts_details {}");
+    expect(types).toContain("details?: posts_details;");
+    expect(types).toContain("export interface posts_items_details {}");
+    expect(types).toContain("items: posts_items_details[];");
+  });
+
   it.each([undefined, "kind"])("rejects a field that duplicates typeKey %s", (typeKey) => {
     const name = typeKey ?? "type";
     const blocks: Field = {
