@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Field } from "./types.js";
 import { loadConfig } from "./input.js";
-import { generateTypes, hasExternalMediaLibrary } from "./generate.js";
+import { generateTypes } from "./generate.js";
 
 describe("Output testing", () => {
   it("resolves punctuation in field names without interpreting select values as relations", () => {
@@ -430,17 +430,5 @@ describe("Output testing", () => {
     expect(
       generateTypes(config, { label: true, capitalize: true, delimiter: "" }),
     ).toMatchSnapshot();
-  });
-});
-
-describe("hasExternalMediaLibrary()", () => {
-  it("should return false if no media_library defined", () => {
-    expect(hasExternalMediaLibrary({ collections: [] })).toBe(false);
-  });
-
-  it("should return true if media_library defined", () => {
-    expect(
-      hasExternalMediaLibrary({ collections: [], media_library: { name: "test", config: {} } }),
-    ).toBe(true);
   });
 });

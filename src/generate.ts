@@ -1,6 +1,7 @@
 import type { Definition } from "./types/definitions.js";
 import { pullCollection } from "./collection.js";
 import { DEFAULT_DELIMITER } from "./constants.js";
+import { hasExternalMediaLibrary } from "./media-library.js";
 import { render } from "./render.js";
 import type { NetlifyCMSConfig, NetlifyTsOptions } from "./types.js";
 import { validateDelimiter } from "./widget/naming.js";
@@ -31,6 +32,3 @@ export const generateTypes = (config: NetlifyCMSConfig, options: NetlifyTsOption
   const resolved = resolveRelations(definitions, { collectionNames, delimiter });
   return render(resolved);
 };
-
-export const hasExternalMediaLibrary = (config: NetlifyCMSConfig): boolean =>
-  !!config.media_library?.name && !!config.media_library?.config;

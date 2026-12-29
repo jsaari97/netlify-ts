@@ -1,3 +1,5 @@
+import type { MediaLibraryConfig } from "./media-library.js";
+
 interface BaseField {
   name: string;
   required?: boolean;
@@ -7,9 +9,7 @@ interface BaseField {
 
 interface MediaLibraryField {
   media_library?: {
-    config?: {
-      multiple?: boolean;
-    };
+    config?: MediaLibraryConfig;
   };
 }
 
@@ -43,14 +43,16 @@ interface NumberField extends BaseField {
   value_type?: "int" | "float";
 }
 
-interface ImageField extends BaseField, MediaLibraryField {
-  widget: "image";
+interface MediaField extends BaseField, MediaLibraryField {
   allow_multiple?: boolean;
 }
 
-interface FileField extends BaseField, MediaLibraryField {
+interface ImageField extends MediaField {
+  widget: "image";
+}
+
+interface FileField extends MediaField {
   widget: "file";
-  allow_multiple?: boolean;
 }
 
 interface SelectField extends BaseField {
