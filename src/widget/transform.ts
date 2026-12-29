@@ -1,16 +1,23 @@
-import type { TypedList } from "../types/widgets.js";
+import type { TypedList, Widget, WidgetType } from "../types/widgets.js";
 import { createNaming } from "./naming.js";
 import type { Definition, InterfaceDefinition, Property, TypeNode } from "../types/definitions.js";
-import type { Widget, NetlifyTsOptions } from "../types.js";
+import type { NetlifyTsOptions } from "../types.js";
 
-const isListItem = (value: Widget["type"]): value is Widget =>
-  typeof value === "object" && "type" in value;
+const isNestedWidget = (value: WidgetType): value is Widget => value.kind === "widget";
 
 const includeField = ({ name, type }: Widget): boolean => {
   // The Markdown body is stored separately from the front matter.
   if (name !== "body") return true;
-  if (typeof type === "string" || isListItem(type)) return false;
-  return Array.isArray(type) || type.kind !== "relation";
+  switch (type.kind) {
+    case "primitive":
+    case "widget":
+    case "relation":
+      return false;
+    case "fields":
+    case "select":
+    case "typedList":
+      return true;
+  }
 };
 
 export const buildDefinitions = (collections: Widget[], options: NetlifyTsOptions = {}) => {
@@ -18,9 +25,9 @@ export const buildDefinitions = (collections: Widget[], options: NetlifyTsOption
   const definitions: Definition[] = [];
   const collectionNames = new Map<string, string>();
 
-  function propertiesOf(value: Widget["type"], name: string): Property[] {
-    if (!Array.isArray(value)) throw new Error(`Expected an object for "${name}".`);
-    return value.filter(includeField).map((field) => buildProperty(field, name));
+  function propertiesOf(value: WidgetType, name: string): Property[] {
+    if (value.kind !== "fields") throw new Error(`Expected an object for "${name}".`);
+    return value.fields.filter(includeField).map((field) => buildProperty(field, name));
   }
 
   function buildVariants(parent: string, { typeKey, variants }: TypedList): TypeNode {
@@ -43,13 +50,13 @@ export const buildDefinitions = (collections: Widget[], options: NetlifyTsOption
     return { kind: "union", members: interfaces.map(({ name }) => ({ kind: "reference", name })) };
   }
 
-  function buildValue(value: Exclude<Widget["type"], Widget>, name: string): TypeNode {
-    if (typeof value === "string") return { kind: "primitive", name: value };
-    if (Array.isArray(value)) {
-      definitions.push({ kind: "interface", name, properties: propertiesOf(value, name) });
-      return { kind: "reference", name };
-    }
+  function buildValue(value: Exclude<WidgetType, Widget>, name: string): TypeNode {
     switch (value.kind) {
+      case "primitive":
+        return { kind: "primitive", name: value.name };
+      case "fields":
+        definitions.push({ kind: "interface", name, properties: propertiesOf(value, name) });
+        return { kind: "reference", name };
       case "relation":
         return value;
       case "typedList":
@@ -76,7 +83,7 @@ export const buildDefinitions = (collections: Widget[], options: NetlifyTsOption
     let dimensions = Number(item.multiple);
 
     // A single-field list uses the outer property name and the innermost item type.
-    while (isListItem(item.type)) {
+    while (isNestedWidget(item.type)) {
       item = item.type;
       name = nameOf(item, name);
       required &&= item.required;

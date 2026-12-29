@@ -1,16 +1,26 @@
 import { describe, expect, it } from "vitest";
-import type { Widget, NetlifyTsOptions } from "../types.js";
-import type { TypeNode, Reference } from "../types/definitions.js";
+import type { NetlifyTsOptions } from "../types.js";
+import type { PrimitiveName, TypeNode, Reference } from "../types/definitions.js";
+import type { Widget, WidgetType } from "../types/widgets.js";
 import { buildDefinitions } from "./transform.js";
 
-const widget = (name: string, type: Widget["type"], options: Partial<Widget> = {}): Widget => ({
+type WidgetInput = WidgetType | PrimitiveName | Widget[];
+type WidgetOptions = Omit<Partial<Widget>, "kind" | "name" | "type">;
+
+const widget = (name: string, type: WidgetInput, options: WidgetOptions = {}): Widget => ({
   name,
-  type,
+  type:
+    typeof type === "string"
+      ? { kind: "primitive", name: type }
+      : Array.isArray(type)
+        ? { kind: "fields", fields: type }
+        : type,
   required: true,
   multiple: false,
   ...options,
+  kind: "widget",
 });
-const list = (name: string, type: Widget["type"]) => widget(name, type, { multiple: true });
+const list = (name: string, type: WidgetInput) => widget(name, type, { multiple: true });
 const reference = (name: string): Reference => ({ kind: "reference", name });
 const array = (item: TypeNode): TypeNode => ({ kind: "array", item });
 const literal = (value: string | number): TypeNode => ({ kind: "literal", value });

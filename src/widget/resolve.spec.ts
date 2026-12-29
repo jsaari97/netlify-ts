@@ -1,5 +1,20 @@
 import { describe, expect, it, test } from "vitest";
+import type { Field } from "../types.js";
+import type { PrimitiveName } from "../types/definitions.js";
+import type { Widget, WidgetType } from "../types/widgets.js";
 import { resolveWidget, resolveType } from "./resolve.js";
+
+const primitive = (name: PrimitiveName) => ({ kind: "primitive", name }) as const;
+type WidgetOptions = Omit<Partial<Widget>, "kind" | "name" | "type">;
+const widget = (name: string, type: WidgetType, options: WidgetOptions = {}): Widget => ({
+  name,
+  type,
+  required: true,
+  multiple: false,
+  ...options,
+  kind: "widget",
+});
+const fields = (...items: Widget[]) => ({ kind: "fields", fields: items }) as const;
 
 describe("Resolve widget shape", () => {
   describe("multiple property", () => {
@@ -79,44 +94,51 @@ describe("Resolve widget shape", () => {
 describe("Resolve widget type", () => {
   describe("string", () => {
     it("should return string if widget equals string", () => {
-      expect(resolveType({ name: "name", widget: "string" })).toEqual("string");
+      expect(resolveType({ name: "name", widget: "string" })).toEqual(primitive("string"));
     });
   });
 
   describe("number", () => {
     it("should return number if no value_type", () => {
-      expect(resolveType({ name: "name", widget: "number" })).toEqual("number");
+      expect(resolveType({ name: "name", widget: "number" })).toEqual(primitive("number"));
     });
 
     it("should return number if value_type is int or float", () => {
-      expect(resolveType({ name: "name", widget: "number", value_type: "int" })).toEqual("number");
+      expect(resolveType({ name: "name", widget: "number", value_type: "int" })).toEqual(
+        primitive("number"),
+      );
       expect(resolveType({ name: "name", widget: "number", value_type: "float" })).toEqual(
-        "number",
+        primitive("number"),
       );
     });
 
     it("should return number if value_type is invalid", () => {
       // oxlint-disable-next-line typescript/no-explicit-any
       expect(resolveType({ name: "name", widget: "number", value_type: "number" as any })).toEqual(
-        "number",
+        primitive("number"),
       );
     });
   });
 
   test("boolean", () => {
-    expect(resolveType({ name: "name", widget: "boolean" })).toEqual("boolean");
+    expect(resolveType({ name: "name", widget: "boolean" })).toEqual(primitive("boolean"));
   });
 
   test("hidden", () => {
-    expect(resolveType({ name: "name", widget: "hidden" })).toEqual("any");
+    expect(resolveType({ name: "name", widget: "hidden" })).toEqual(primitive("any"));
+  });
+
+  test("unknown widget", () => {
+    const field = { name: "name", widget: "custom" } as unknown as Field;
+    expect(resolveType(field)).toEqual(primitive("any"));
   });
 
   test("markdown", () => {
-    expect(resolveType({ name: "name", widget: "markdown" })).toEqual("string");
+    expect(resolveType({ name: "name", widget: "markdown" })).toEqual(primitive("string"));
   });
 
   test("file", () => {
-    expect(resolveType({ name: "name", widget: "file" })).toEqual("string");
+    expect(resolveType({ name: "name", widget: "file" })).toEqual(primitive("string"));
   });
 
   test("relation", () => {
@@ -131,30 +153,60 @@ describe("Resolve widget type", () => {
   });
 
   test("map", () => {
-    expect(resolveType({ name: "name", widget: "map" })).toEqual("string");
+    expect(resolveType({ name: "name", widget: "map" })).toEqual(primitive("string"));
   });
 
   describe("code", () => {
     it("should return object by default", () => {
-      expect(resolveType({ name: "name", widget: "code" })).toEqual([
-        { name: "code", type: "string", required: true, multiple: false },
-        { name: "lang", type: "string", required: true, multiple: false },
-      ]);
+      expect(resolveType({ name: "name", widget: "code" })).toEqual({
+        kind: "fields",
+        fields: [
+          {
+            kind: "widget",
+            name: "code",
+            type: primitive("string"),
+            required: true,
+            multiple: false,
+          },
+          {
+            kind: "widget",
+            name: "lang",
+            type: primitive("string"),
+            required: true,
+            multiple: false,
+          },
+        ],
+      });
     });
 
     it("should return string by default", () => {
       expect(resolveType({ name: "name", widget: "code", output_code_only: true })).toEqual(
-        "string",
+        primitive("string"),
       );
     });
 
     it("should return custom object if 'keys' exists", () => {
       expect(
         resolveType({ name: "name", widget: "code", keys: { code: "echo", lang: "bash" } }),
-      ).toEqual([
-        { name: "echo", type: "string", required: true, multiple: false },
-        { name: "bash", type: "string", required: true, multiple: false },
-      ]);
+      ).toEqual({
+        kind: "fields",
+        fields: [
+          {
+            kind: "widget",
+            name: "echo",
+            type: primitive("string"),
+            required: true,
+            multiple: false,
+          },
+          {
+            kind: "widget",
+            name: "bash",
+            type: primitive("string"),
+            required: true,
+            multiple: false,
+          },
+        ],
+      });
     });
   });
 
@@ -165,7 +217,7 @@ describe("Resolve widget type", () => {
           name: "name",
           widget: "list",
         }),
-      ).toEqual("string");
+      ).toEqual(primitive("string"));
     });
 
     it("keeps the primitive child of a single-field list", () => {
@@ -175,7 +227,7 @@ describe("Resolve widget type", () => {
           widget: "list",
           field: { name: "child", widget: "boolean" },
         }),
-      ).toMatchObject({ name: "child", type: "boolean", required: true });
+      ).toMatchObject(widget("child", primitive("boolean")));
     });
 
     it("should be optional if primitive field is", () => {
@@ -185,7 +237,7 @@ describe("Resolve widget type", () => {
           widget: "list",
           field: { name: "child", widget: "boolean", required: false },
         }),
-      ).toMatchObject({ name: "child", type: "boolean", required: false });
+      ).toMatchObject(widget("child", primitive("boolean"), { required: false }));
     });
 
     it("should return object if field is of type object", () => {
@@ -195,12 +247,7 @@ describe("Resolve widget type", () => {
           widget: "list",
           field: { name: "child", widget: "object", fields: [{ name: "prop", widget: "boolean" }] },
         }),
-      ).toEqual({
-        name: "child",
-        required: true,
-        multiple: false,
-        type: [{ name: "prop", required: true, multiple: false, type: "boolean" }],
-      });
+      ).toEqual(widget("child", fields(widget("prop", primitive("boolean")))));
     });
 
     it("should resolve nested single lists", () => {
@@ -221,17 +268,13 @@ describe("Resolve widget type", () => {
             },
           },
         }),
-      ).toEqual({
-        name: "child",
-        required: true,
-        multiple: true,
-        type: {
-          name: "grandchild",
-          required: true,
-          multiple: true,
-          type: { name: "prop", required: true, multiple: false, type: "string" },
-        },
-      });
+      ).toEqual(
+        widget(
+          "child",
+          widget("grandchild", widget("prop", primitive("string")), { multiple: true }),
+          { multiple: true },
+        ),
+      );
     });
 
     it("should resolve nested single lists with special", () => {
@@ -253,29 +296,15 @@ describe("Resolve widget type", () => {
             },
           },
         }),
-      ).toEqual({
-        name: "child",
-        required: true,
-        multiple: true,
-        type: {
-          name: "grandchild",
-          required: true,
-          multiple: true,
-          type: {
-            name: "obj",
-            required: true,
-            multiple: false,
-            type: [
-              {
-                name: "prop",
-                required: true,
-                multiple: false,
-                type: "string",
-              },
-            ],
-          },
-        },
-      });
+      ).toEqual(
+        widget(
+          "child",
+          widget("grandchild", widget("obj", fields(widget("prop", primitive("string")))), {
+            multiple: true,
+          }),
+          { multiple: true },
+        ),
+      );
     });
 
     it("should return list of child fields if fields is set", () => {
@@ -285,7 +314,7 @@ describe("Resolve widget type", () => {
           widget: "list",
           fields: [{ name: "child", widget: "string" }],
         }),
-      ).toEqual([{ name: "child", type: "string", required: true, multiple: false }]);
+      ).toEqual(fields(widget("child", primitive("string"))));
     });
 
     describe("typed", () => {
@@ -303,18 +332,8 @@ describe("Resolve widget type", () => {
           kind: "typedList",
           typeKey: "type",
           variants: [
-            {
-              name: "one",
-              required: true,
-              multiple: false,
-              type: [{ name: "key", type: "string", required: true, multiple: false }],
-            },
-            {
-              name: "two",
-              required: true,
-              multiple: false,
-              type: [{ name: "id", type: "string", required: true, multiple: false }],
-            },
+            widget("one", fields(widget("key", primitive("string")))),
+            widget("two", fields(widget("id", primitive("string")))),
           ],
         });
       });
@@ -334,18 +353,8 @@ describe("Resolve widget type", () => {
           kind: "typedList",
           typeKey: "kind",
           variants: [
-            {
-              name: "one",
-              required: true,
-              multiple: false,
-              type: [{ name: "key", type: "string", required: true, multiple: false }],
-            },
-            {
-              name: "two",
-              required: true,
-              multiple: false,
-              type: [{ name: "id", type: "string", required: true, multiple: false }],
-            },
+            widget("one", fields(widget("key", primitive("string")))),
+            widget("two", fields(widget("id", primitive("string")))),
           ],
         });
       });
@@ -406,10 +415,7 @@ describe("Resolve widget type", () => {
             { name: "two", widget: "boolean" },
           ],
         }),
-      ).toEqual([
-        { name: "one", type: "string", required: true, multiple: false },
-        { name: "two", type: "boolean", required: true, multiple: false },
-      ]);
+      ).toEqual(fields(widget("one", primitive("string")), widget("two", primitive("boolean"))));
     });
   });
 });

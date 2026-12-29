@@ -1,8 +1,20 @@
-import type { Field, Widget } from "../types.js";
+import type { PrimitiveName } from "../types/definitions.js";
+import type { Field } from "../types.js";
+import type { Widget, WidgetType } from "../types/widgets.js";
 
 interface ResolveOptions {
   externalMediaLibrary?: boolean;
 }
+
+const primitive = (name: PrimitiveName): WidgetType => ({ kind: "primitive", name });
+
+const stringWidget = (name: string): Widget => ({
+  kind: "widget",
+  name,
+  required: true,
+  multiple: false,
+  type: primitive("string"),
+});
 
 const isMultiple = (field: Field, options: ResolveOptions): boolean => {
   switch (field.widget) {
@@ -23,6 +35,7 @@ export const resolveWidget =
   (options: ResolveOptions = {}) =>
   (field: Field): Widget => {
     return {
+      kind: "widget",
       name: field.name,
       required: field.required !== false,
       label: field.label,
@@ -32,7 +45,7 @@ export const resolveWidget =
     };
   };
 
-export const resolveType = (field: Field, options: ResolveOptions = {}): Widget["type"] => {
+export const resolveType = (field: Field, options: ResolveOptions = {}): WidgetType => {
   switch (field.widget) {
     case "string":
     case "text":
@@ -43,11 +56,11 @@ export const resolveType = (field: Field, options: ResolveOptions = {}): Widget[
     case "markdown":
     case "map":
     case "file":
-      return "string";
+      return primitive("string");
     case "number":
-      return "number";
+      return primitive("number");
     case "boolean":
-      return "boolean";
+      return primitive("boolean");
     case "code":
       return resolveCodeType(field);
     case "list":
@@ -56,12 +69,13 @@ export const resolveType = (field: Field, options: ResolveOptions = {}): Widget[
       return resolveSelectType(field);
     case "object":
     case "root":
-      return field.fields?.map(resolveWidget(options));
+      return { kind: "fields", fields: field.fields.map(resolveWidget(options)) };
     case "relation":
       return { kind: "relation", collection: field.collection, field: field.value_field };
     case "hidden":
     default:
-      return "any";
+      // Unknown widgets in YAML resolve to any by default.
+      return primitive("any");
   }
 };
 
@@ -69,21 +83,20 @@ type CodeField = Extract<Field, { widget: "code" }>;
 type ListField = Extract<Field, { widget: "list" }>;
 type SelectField = Extract<Field, { widget: "select" }>;
 
-function resolveCodeType(field: CodeField): Widget["type"] {
-  if (field.output_code_only) return "string";
+function resolveCodeType(field: CodeField): WidgetType {
+  if (field.output_code_only) return primitive("string");
 
   const { code = "code", lang = "lang" } = field.keys ?? {};
-  return [
-    { name: code, required: true, multiple: false, type: "string" },
-    { name: lang, required: true, multiple: false, type: "string" },
-  ];
+  return { kind: "fields", fields: [stringWidget(code), stringWidget(lang)] };
 }
 
-function resolveListType(field: ListField, options: ResolveOptions): Widget["type"] {
+function resolveListType(field: ListField, options: ResolveOptions): WidgetType {
   const resolveChild = resolveWidget(options);
   if (field.field) return resolveChild(field.field);
-  if (field.fields?.length) return field.fields.map(resolveChild);
-  if (!field.types?.length) return "string";
+  if (field.fields?.length) {
+    return { kind: "fields", fields: field.fields.map(resolveChild) };
+  }
+  if (!field.types?.length) return primitive("string");
 
   const typeKey = field.typeKey || "type";
   for (const variant of field.types) {
@@ -96,8 +109,8 @@ function resolveListType(field: ListField, options: ResolveOptions): Widget["typ
   return { kind: "typedList", typeKey, variants: field.types.map(resolveChild) };
 }
 
-function resolveSelectType(field: SelectField): Widget["type"] {
-  if (!field.options.length) return "string";
+function resolveSelectType(field: SelectField): WidgetType {
+  if (!field.options.length) return primitive("string");
   const options = field.options.map((option) =>
     typeof option === "object" ? option.value : option,
   );
