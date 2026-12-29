@@ -42,6 +42,20 @@ collections:
     expect(() => loadConfig("empty.yml")).toThrow(YAMLException);
   });
 
+  it("rejects a YAML mapping in place of a collection list", () => {
+    vi.spyOn(fs, "readFileSync").mockReturnValueOnce("collections: { name: posts }");
+    expect(() => loadConfig("config.yml")).toThrow("collections must be an array");
+  });
+
+  it("rejects a string in place of a collection list", () => {
+    const config = { collections: "posts" } as unknown as NetlifyCMSConfig;
+    expect(() => loadConfig(config)).toThrow("collections must be an array");
+  });
+
+  it("accepts an empty collection list", () => {
+    expect(loadConfig({ collections: [] })).toEqual({ collections: [] });
+  });
+
   it("should throw if invalid filetype", () => {
     const t = () => loadConfig("src/input.ts");
     expect(t).toThrow("Invalid filetype, must be an yaml file");

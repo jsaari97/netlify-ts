@@ -6,18 +6,12 @@ import type { NetlifyCMSConfig } from "./types.js";
 const schema = CORE_SCHEMA.withTags(mergeTag);
 
 export const loadConfig = (config: string | NetlifyCMSConfig): NetlifyCMSConfig => {
-  let data;
+  const data = typeof config === "string" ? loadConfigFile(config) : config;
 
-  if (typeof config === "object") {
-    data = config;
-  }
-
-  if (typeof config === "string") {
-    data = loadConfigFile(config);
-  }
-
-  if (typeof data !== "object" || !data?.collections) {
-    throw new Error("Failed loading collections from config");
+  if (!Array.isArray(data?.collections)) {
+    throw new Error(
+      "Failed loading collections from config. The value of collections must be an array.",
+    );
   }
 
   return data;
