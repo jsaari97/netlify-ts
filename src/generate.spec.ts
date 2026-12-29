@@ -56,6 +56,24 @@ describe("Output testing", () => {
     expect(types).toContain("tags: string[];");
   });
 
+  it.each(["class", "interface", "string", "default"])("prefixes reserved name %s", (name) => {
+    const types = generateTypes({
+      collections: [
+        {
+          name,
+          widget: "root",
+          fields: [
+            { name: "class", widget: "string" },
+            { name: "related", widget: "relation", collection: name, value_field: "*" },
+          ],
+        },
+      ],
+    });
+    expect(types).toContain(`export interface _${name} {`);
+    expect(types).toContain("class: string;");
+    expect(types).toContain(`related: _${name};`);
+  });
+
   it.each([3, 4])("preserves %i levels of single-field lists", (depth) => {
     let field: Field = { name: "value", widget: "string" };
     for (let i = 0; i < depth; i++) {

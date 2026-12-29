@@ -1,9 +1,21 @@
 import { DEFAULT_DELIMITER, DEFAULT_LABEL } from "../constants.js";
 import type { Widget } from "../types.js";
 
+// Module keywords and built-in types cannot be used as interface names.
+const reservedNames = new Set(
+  `any await bigint boolean break case catch class const continue debugger default delete
+   do else enum export extends false finally for function if implements import in instanceof
+   interface let never new null number object package private protected public return static
+   string super switch symbol this throw true try typeof undefined unknown var void while with yield`.split(
+    /\s+/,
+  ),
+);
+
 export const getName = (name: string, capitalize: boolean, delimiter: string) => {
   const identifier = toDelimiter(capitalize ? toCapitalized(name) : name, delimiter);
-  return /^[$_\p{ID_Start}]/u.test(identifier) ? identifier : `_${identifier}`;
+  return !reservedNames.has(identifier) && /^[$_\p{ID_Start}]/u.test(identifier)
+    ? identifier
+    : `_${identifier}`;
 };
 
 export const getWidgetName = (
