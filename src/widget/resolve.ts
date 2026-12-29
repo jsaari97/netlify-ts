@@ -67,13 +67,18 @@ export const resolveType = (field: Field, options: ResolveOptions = {}): Widget[
             );
           }
         }
-        return [[typeKey, ...field.types.map(resolveWidget(options))]];
+        return { kind: "typedList", typeKey, variants: field.types.map(resolveWidget(options)) };
       }
 
       return "string";
     case "select":
       if (!field.options.length) return "string";
-      return field.options.map((option) => (typeof option === "object" ? option.value : option));
+      return {
+        kind: "select",
+        options: field.options.map((option) =>
+          typeof option === "object" ? option.value : option,
+        ),
+      };
     case "object":
     case "root":
       return field.fields?.map(resolveWidget(options));

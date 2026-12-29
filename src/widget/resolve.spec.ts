@@ -299,9 +299,10 @@ describe("Resolve widget type", () => {
               { name: "two", widget: "object", fields: [{ name: "id", widget: "string" }] },
             ],
           }),
-        ).toEqual([
-          [
-            "type",
+        ).toEqual({
+          kind: "typedList",
+          typeKey: "type",
+          variants: [
             {
               name: "one",
               required: true,
@@ -315,7 +316,7 @@ describe("Resolve widget type", () => {
               type: [{ name: "id", type: "string", required: true, multiple: false }],
             },
           ],
-        ]);
+        });
       });
 
       it("should respect typeKey", () => {
@@ -329,9 +330,10 @@ describe("Resolve widget type", () => {
               { name: "two", widget: "object", fields: [{ name: "id", widget: "string" }] },
             ],
           }),
-        ).toEqual([
-          [
-            "kind",
+        ).toEqual({
+          kind: "typedList",
+          typeKey: "kind",
+          variants: [
             {
               name: "one",
               required: true,
@@ -345,7 +347,7 @@ describe("Resolve widget type", () => {
               type: [{ name: "id", type: "string", required: true, multiple: false }],
             },
           ],
-        ]);
+        });
       });
     });
   });
@@ -354,7 +356,7 @@ describe("Resolve widget type", () => {
     it("should resolve primitive options", () => {
       expect(
         resolveType({ name: "name", widget: "select", options: ["one", "two", "three"] }),
-      ).toEqual(["one", "two", "three"]);
+      ).toEqual({ kind: "select", options: ["one", "two", "three"] });
     });
 
     it("should resolve key-value options", () => {
@@ -368,13 +370,14 @@ describe("Resolve widget type", () => {
             { label: "Label", value: "three" },
           ],
         }),
-      ).toEqual(["one", "two", "three"]);
+      ).toEqual({ kind: "select", options: ["one", "two", "three"] });
     });
 
     it("should resolve numeric options", () => {
-      expect(resolveType({ name: "name", widget: "select", options: [1, 2, 3] })).toEqual([
-        1, 2, 3,
-      ]);
+      expect(resolveType({ name: "name", widget: "select", options: [1, 2, 3] })).toEqual({
+        kind: "select",
+        options: [1, 2, 3],
+      });
     });
 
     it("should resolve key-value numeric options", () => {
@@ -388,7 +391,7 @@ describe("Resolve widget type", () => {
             { label: "Label", value: 3 },
           ],
         }),
-      ).toEqual([1, 2, 3]);
+      ).toEqual({ kind: "select", options: [1, 2, 3] });
     });
   });
 

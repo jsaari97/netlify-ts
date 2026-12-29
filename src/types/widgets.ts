@@ -1,12 +1,18 @@
 import type { PrimitiveName, Relation } from "./definitions.js";
 
+export interface TypedList {
+  kind: "typedList";
+  typeKey: string;
+  variants: Widget[];
+}
+
 type WidgetType =
   | PrimitiveName
   | Relation
   | Widget
   | Widget[]
-  | (string | number)[]
-  | [[string, ...Widget[]]];
+  | { kind: "select"; options: (string | number)[] }
+  | TypedList;
 
 export interface Widget {
   name: string;

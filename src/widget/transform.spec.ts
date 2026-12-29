@@ -163,7 +163,7 @@ describe("Widget transformation", () => {
     [1, 2],
     ["one", 2],
   ])("preserves select literals %s and %s", (a, b) => {
-    expect(build([widget("name", [a, b])])).toEqual([
+    expect(build([widget("name", { kind: "select", options: [a, b] })])).toEqual([
       {
         kind: "alias",
         name: "parent_name_options",
@@ -200,10 +200,16 @@ describe("Widget transformation", () => {
     const one = widget("one", [widget("nested", [widget("title", "string")])], {
       label: "type one",
     });
-    const two = widget("two", [widget("id", [1, 2])], { label: "type two" });
+    const two = widget("two", [widget("id", { kind: "select", options: [1, 2] })], {
+      label: "type two",
+    });
     const first = label ? "parent_list_typeOne" : "parent_list_one";
     const second = label ? "parent_list_typeTwo" : "parent_list_two";
-    expect(build([list("list", [["__typename", one, two]])], { label })).toEqual([
+    expect(
+      build([list("list", { kind: "typedList", typeKey: "__typename", variants: [one, two] })], {
+        label,
+      }),
+    ).toEqual([
       { kind: "interface", name: first + "_nested", properties: [property("title", text)] },
       {
         kind: "alias",
