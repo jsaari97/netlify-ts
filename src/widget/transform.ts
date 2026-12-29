@@ -1,48 +1,7 @@
 import type { TypedList } from "../types/widgets.js";
-import { DEFAULT_DELIMITER, DEFAULT_LABEL } from "../constants.js";
+import { createNaming } from "./naming.js";
 import type { Definition, InterfaceDefinition, Property, TypeNode } from "../types/definitions.js";
 import type { Widget, NetlifyTsOptions } from "../types.js";
-
-// Module keywords and built-in types cannot be used as interface names.
-const reservedNames = new Set(
-  `any await bigint boolean break case catch class const continue debugger default delete
-   do else enum export extends false finally for function if implements import in instanceof
-   interface let never new null number object package private protected public return static
-   string super switch symbol this throw true try typeof undefined unknown var void while with yield`.split(
-    /\s+/,
-  ),
-);
-
-const getName = (name: string, capitalize: boolean, delimiter: string) => {
-  const identifier = toDelimiter(capitalize ? toCapitalized(name) : name, delimiter);
-  return !reservedNames.has(identifier) && /^[$_\p{ID_Start}]/u.test(identifier)
-    ? identifier
-    : `_${identifier}`;
-};
-
-const getWidgetName = (
-  widget: Widget,
-  useLabel: boolean,
-  capitalize: boolean,
-  delimiter: string,
-): string =>
-  getName(
-    useLabel ? toCamelCase(widget.singularLabel || widget.label || widget.name) : widget.name,
-    capitalize,
-    delimiter,
-  );
-
-export const toCamelCase = (str: string): string =>
-  str.replace(/([^a-z\d]+)([a-z\d])/gi, (match, delimiter, char) => char.toUpperCase());
-
-export const toCapitalized = (str: string) =>
-  str.replace(
-    /(^|[^a-z\d])([a-z\d])/gi,
-    (match, delimiter, char) => `${delimiter}${char.toUpperCase()}`,
-  );
-
-export const toDelimiter = (str: string, delimiter: string) =>
-  str.replace(/[^a-z\d]+/gi, () => delimiter);
 
 const isListItem = (value: Widget["type"]): value is Widget =>
   typeof value === "object" && "type" in value;
@@ -55,14 +14,9 @@ const includeField = ({ name, type }: Widget): boolean => {
 };
 
 export const buildDefinitions = (collections: Widget[], options: NetlifyTsOptions = {}) => {
-  const { label = DEFAULT_LABEL, capitalize = false, delimiter = DEFAULT_DELIMITER } = options;
+  const { nameOf, optionsName } = createNaming(options);
   const definitions: Definition[] = [];
   const collectionNames = new Map<string, string>();
-
-  const nameOf = (widget: Widget, parent: string) => {
-    const name = getWidgetName(widget, label, capitalize, delimiter);
-    return parent ? getName(`${parent}_${name}`, capitalize, delimiter) : name;
-  };
 
   function propertiesOf(value: Widget["type"], name: string): Property[] {
     if (!Array.isArray(value)) throw new Error(`Expected an object for "${name}".`);
@@ -101,7 +55,7 @@ export const buildDefinitions = (collections: Widget[], options: NetlifyTsOption
       case "typedList":
         return buildVariants(name, value);
       case "select": {
-        const alias = getName(`${name}_options`, capitalize, delimiter);
+        const alias = optionsName(name);
         definitions.push({
           kind: "alias",
           name: alias,
@@ -135,7 +89,7 @@ export const buildDefinitions = (collections: Widget[], options: NetlifyTsOption
   }
 
   for (const collection of collections) {
-    const name = nameOf(collection, "");
+    const name = nameOf(collection);
     collectionNames.set(collection.name, name);
     definitions.push({ kind: "interface", name, properties: propertiesOf(collection.type, name) });
   }

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Widget, NetlifyTsOptions } from "../types.js";
 import type { TypeNode, Reference } from "../types/definitions.js";
-import { buildDefinitions, toCapitalized, toCamelCase, toDelimiter } from "./transform.js";
+import { buildDefinitions } from "./transform.js";
 
 const widget = (name: string, type: Widget["type"], options: Partial<Widget> = {}): Widget => ({
   name,
@@ -243,25 +243,5 @@ describe("Widget transformation", () => {
         ],
       },
     ]);
-  });
-});
-describe("toCamelCase", () => {
-  it("should camelCase words separated by any non-alphanumeric characters", () => {
-    const str = "this is  a_string.with!non-alphanumeric#delimiters";
-    expect(toCamelCase(str)).toBe("thisIsAStringWithNonAlphanumericDelimiters");
-  });
-});
-
-describe("toCapitalized", () => {
-  it("should capitalize words separated by any non-alphanumeric characters", () => {
-    const str = "this is  a_string.with!non-alphanumeric#delimiters";
-    expect(toCapitalized(str)).toBe("This Is  A_String.With!Non-Alphanumeric#Delimiters");
-  });
-});
-
-describe("toDelimiter", () => {
-  it("replace any non-alphanumeric character with custom delimiter", () => {
-    const str = "this is  a_string.with!non-alphanumeric#delimiters";
-    expect(toDelimiter(str, "_")).toBe("this_is_a_string_with_non_alphanumeric_delimiters");
   });
 });
