@@ -69,7 +69,7 @@ export const buildDefinitions = (collections: Widget[], options: NetlifyTsOption
     }
   }
 
-  function buildProperty(widget: Widget, parent: string): Property {
+  function unwrapList(widget: Widget, parent: string) {
     let item = widget;
     let name = nameOf(item, parent);
     let required = item.required;
@@ -83,7 +83,12 @@ export const buildDefinitions = (collections: Widget[], options: NetlifyTsOption
       if (item.multiple) dimensions++;
     }
 
-    let type = buildValue(item.type, name);
+    return { value: item.type, name, required, dimensions };
+  }
+
+  function buildProperty(widget: Widget, parent: string): Property {
+    const { value, name, required, dimensions } = unwrapList(widget, parent);
+    let type = buildValue(value, name);
     for (let i = 0; i < dimensions; i++) type = { kind: "array", item: type };
     return { name: widget.name, required, type };
   }
