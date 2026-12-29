@@ -18,6 +18,17 @@ afterEach(() => {
 });
 
 describe("Type formatting", () => {
+  it("preserves punctuation and spaces inside select options", () => {
+    const type = 'type Choice = "one; two" | "{ value  }" | "say \\"yes; please\\"";';
+    expect(formatType(type)).toBe(type);
+  });
+
+  it("formats interfaces without splitting quoted keys or values", () => {
+    expect(formatType('interface A { "a; b": string; kind: "{ x; y  }"; }')).toBe(
+      'interface A {\n  "a; b": string;\n  kind: "{ x; y  }";\n}',
+    );
+  });
+
   it("should format interfaces", () => {
     expect(formatType("interface A { name: string; age: number; }")).toEqual(
       "interface A {\n  name: string;\n  age: number;\n}",

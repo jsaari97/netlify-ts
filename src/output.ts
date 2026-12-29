@@ -5,10 +5,12 @@ import { OUTPUT_FILENAME } from "./constants.js";
 const spacing = "  ";
 
 export const formatType = (type: string): string => {
-  return type
-    .replace("{ ", `{\n${spacing}`)
-    .replace(/;\s/g, `;\n${spacing}`)
-    .replace(`${spacing}}`, "}");
+  // Skip quoted keys and values when formatting interface separators.
+  return type.replace(/"(?:[^"\\]|\\.)*"|; }$|[{;] /g, (token) => {
+    if (token.startsWith('"')) return token;
+    if (token === "; }") return ";\n}";
+    return `${token[0]}\n${spacing}`;
+  });
 };
 
 export const appendExport = (type: string): string => `export ${type}`;
