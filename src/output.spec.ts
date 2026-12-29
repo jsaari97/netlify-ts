@@ -1,16 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { appendExport, formatType, outputFile } from "./output.js";
-import path from "path";
-import fs from "fs";
-import { fileURLToPath } from "url";
+import path from "node:path";
+import fs from "node:fs";
 import { OUTPUT_FILENAME } from "./constants.js";
 
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
-
 beforeEach(() => {
-  vi.spyOn(fs, "existsSync").mockReturnValue(true);
   vi.spyOn(fs, "writeFileSync").mockImplementation(() => undefined);
-  vi.spyOn(fs, "mkdirSync").mockImplementation(() => undefined as unknown as string);
+  vi.spyOn(fs, "mkdirSync").mockImplementation(() => undefined);
 });
 
 afterEach(() => {
@@ -71,28 +67,23 @@ describe("File outputting", () => {
   it("should output file", () => {
     outputFile("./test.ts", "dummy data");
 
-    expect(fs.writeFileSync).toHaveBeenCalledWith(
-      path.resolve(__dirname, "../test.ts"),
-      "dummy data",
-      "utf8",
-    );
+    expect(fs.writeFileSync).toHaveBeenCalledWith(path.resolve("test.ts"), "dummy data", "utf8");
   });
 
   it("should append filename", () => {
     outputFile("./", "dummy data");
 
     expect(fs.writeFileSync).toHaveBeenCalledWith(
-      path.resolve(__dirname, "../", OUTPUT_FILENAME),
+      path.resolve(OUTPUT_FILENAME),
       "dummy data",
       "utf8",
     );
   });
 
   it("should create directory if it does not exist", () => {
-    vi.mocked(fs.existsSync).mockReturnValue(false);
     outputFile("./__404", "dummy data");
 
-    const outputPath = path.resolve(__dirname, "../__404");
+    const outputPath = path.resolve("__404");
 
     expect(fs.mkdirSync).toHaveBeenCalledWith(outputPath, { recursive: true });
 
