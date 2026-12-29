@@ -97,6 +97,19 @@ npx netlify-ts config.yml --label --capitalize
 createNetlifyTypes("config.yml", { label: true, capitalize: true });
 ```
 
+## Changes to generated type names
+
+The generator now formats each part of a nested type name separately.
+After you generate the types again, update imports and type references if the names changed.
+
+| Collection | Object field | Delimiter | Previous name | New name |
+| ---------- | ------------ | --------- | ------------- | -------- |
+| `posts` | `_meta` | `_` (default) | `posts_meta` | `posts__meta` |
+| `class` | `author` | empty string | `classauthor` | `_classauthor` |
+
+The first example keeps the field's leading underscore after the delimiter.
+The second example keeps the underscore prefix for a reserved collection name.
+
 # License
 
 MIT
