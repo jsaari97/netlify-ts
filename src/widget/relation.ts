@@ -28,11 +28,6 @@ const buildInterfaceIndex = (definitions: Definition[]): Map<string, Map<string,
   return interfaces;
 };
 
-const referencedInterfaceName = (
-  property: TypeNode | undefined,
-  item: TypeNode,
-): string | undefined => (property && item.kind === "reference" ? item.name : undefined);
-
 export const resolveRelations = (
   definitions: Definition[],
   {
@@ -42,27 +37,33 @@ export const resolveRelations = (
 ): ResolvedDefinition[] => {
   const interfaces = buildInterfaceIndex(definitions);
 
+  const interfaceOrAny = (name: string): TypeNode =>
+    interfaces.has(name) ? { kind: "reference", name } : { kind: "primitive", name: "any" };
+
   const resolveFieldPath = (collectionName: string, field: string): TypeNode => {
     let name = collectionName;
-    let value: TypeNode = { kind: "primitive", name: "any" };
-    const path = field.split(".");
+    let value = interfaceOrAny(name);
 
-    for (const [index, key] of path.entries()) {
-      // A trailing wildcard returns the current interface as a reference.
-      // Non-trailing wildcards are skipped; elementType unwraps arrays during lookup.
+    for (const key of field.split(".")) {
       if (key === "*") {
-        if (index === path.length - 1) return { kind: "reference", name };
+        // Select a list item or keep the current object.
+        if (value.kind === "array") value = value.item;
         continue;
       }
 
+      if (elementType(value).kind === "relation") return value;
+
       const property = interfaces.get(name)?.get(key);
-      if (property) value = property;
+      if (!property) {
+        // Flattened paths can name an interface without an explicit property.
+        name = `${name}${delimiter}${key}`;
+        value = interfaceOrAny(name);
+        continue;
+      }
 
-      const item = elementType(value);
-      if (item.kind === "relation") return value;
-
-      // Explicit references jump to their interface; otherwise follow flattened names.
-      name = referencedInterfaceName(property, item) ?? `${name}${delimiter}${key}`;
+      value = property;
+      const item = elementType(property);
+      name = item.kind === "reference" ? item.name : `${name}${delimiter}${key}`;
     }
     return value;
   };

@@ -24,6 +24,7 @@ describe("Structured relation resolution", () => {
     status: ref("Status"),
     publisher: relation("publishers", "name"),
     images: array(ref("Image")),
+    tags: array(text),
     "a; b": number,
   });
   const targets = [
@@ -42,6 +43,10 @@ describe("Structured relation resolution", () => {
     ["status", ref("Status")],
     ["images.*.url", text],
     ["images.*", ref("Image")],
+    ["tags", array(text)],
+    ["tags.*", text],
+    ["location.missing", { kind: "primitive", name: "any" }],
+    ["missing.*", { kind: "primitive", name: "any" }],
     ["{{slug}}", text],
     ["a; b", number],
     ["unknown", { kind: "primitive", name: "any" }],
@@ -49,6 +54,22 @@ describe("Structured relation resolution", () => {
     const source = object("posts", { author: relation("authors", field) });
     expect(resolveRelations([source, ...targets])[0]).toEqual(
       object("posts", { author: expected }),
+    );
+  });
+
+  it("only returns wildcard references for known interfaces on flattened paths", () => {
+    const source = object("posts", {
+      profile: relation("authors", "profile.*"),
+      age: relation("authors", "profile.age"),
+      unknown: relation("missing", "*"),
+    });
+    const profile = object("authors_profile", { age: number });
+    expect(resolveRelations([source, authors, profile])[0]).toEqual(
+      object("posts", {
+        profile: ref("authors_profile"),
+        age: number,
+        unknown: { kind: "primitive", name: "any" },
+      }),
     );
   });
 
@@ -87,6 +108,7 @@ describe("Structured relation resolution", () => {
     const input = object("posts", {
       names: array(relation("authors", "name")),
       other: names,
+      firstName: relation("posts", "names.*"),
       groups: array(names),
       urls: array(relation("authors", "images.*.url")),
     });
@@ -94,6 +116,7 @@ describe("Structured relation resolution", () => {
       object("posts", {
         names: array(text),
         other: array(text),
+        firstName: text,
         groups: array(array(text)),
         urls: array(text),
       }),
