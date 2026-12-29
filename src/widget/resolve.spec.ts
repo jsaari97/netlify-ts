@@ -419,3 +419,7 @@ describe("Resolve widget type", () => {
     });
   });
 });
+
+it.each([undefined, "richtext", "uuid"] as const)("resolves widget %s to string", (widget) => {
+  expect(resolveType({ name: "value", widget })).toEqual(primitive("string"));
+});

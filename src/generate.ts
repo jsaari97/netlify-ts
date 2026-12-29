@@ -23,12 +23,13 @@ export const generateTypes = (config: NetlifyCMSConfig, options: NetlifyTsOption
   const delimiter = options.delimiter ?? DEFAULT_DELIMITER;
   validateDelimiter(delimiter);
 
+  const resolve = resolveWidget({ externalMediaLibrary: hasExternalMediaLibrary(config) });
   const widgets = config.collections
     .flatMap(normalizeCollection)
-    .map(resolveWidget({ externalMediaLibrary: hasExternalMediaLibrary(config) }));
-  const { definitions, collectionNames } = buildDefinitions(widgets, options);
+    .map((root) => ({ ...resolve(root), fileCollection: root.fileCollection }));
+  const { definitions, collectionNames, fileNames } = buildDefinitions(widgets, options);
   validateDefinitions(definitions);
 
-  const resolved = resolveRelations(definitions, { collectionNames, delimiter });
+  const resolved = resolveRelations(definitions, { collectionNames, fileNames, delimiter });
   return render(resolved);
 };

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { normalizeCollection } from "./collection.js";
 
-describe("Pull collection", () => {
+describe("Collection normalization", () => {
   it("reports the collection name if both fields and files are missing", () => {
     expect(() => normalizeCollection({ name: "posts" })).toThrow(
       'Collection "posts" must have a fields or files array',
@@ -48,7 +48,7 @@ describe("Pull collection", () => {
         name: "pages",
         files: [{ name: "about", fields: [] }],
       }),
-    ).toEqual([{ name: "about", widget: "root", fields: [] }]);
+    ).toEqual([{ name: "about", fileCollection: "pages", widget: "root", fields: [] }]);
   });
 
   it("should support folder collections", () => {
@@ -73,6 +73,39 @@ describe("Pull collection", () => {
         files: [{ name: "general", fields: [] }],
         fields: [],
       }),
-    ).toEqual([{ name: "general", widget: "root", fields: [] }]);
+    ).toEqual([{ name: "general", fileCollection: "settings", widget: "root", fields: [] }]);
+  });
+});
+
+describe("Body field format selection", () => {
+  const fields = [{ name: "body", widget: "richtext" }];
+
+  it.each(["json", "yaml", "yml", "toml"])("keeps body for the %s extension", (extension) => {
+    expect(normalizeCollection({ name: "posts", extension, fields })[0].fields).toEqual(fields);
+  });
+
+  it("uses each file path before the collection extension", () => {
+    const [data, about] = normalizeCollection({
+      name: "pages",
+      extension: "md",
+      files: [
+        { name: "data", file: "data.json", fields },
+        { name: "about", file: "about.md", fields },
+      ],
+    });
+    expect(data.fields).toEqual(fields);
+    expect(about.fields).toEqual([]);
+  });
+
+  it.each([
+    ["json", "about.md", fields],
+    ["yaml-frontmatter", "about.yaml", []],
+  ] as const)("uses format %s before the file path", (format, file, expected) => {
+    const [about] = normalizeCollection({
+      name: "pages",
+      format,
+      files: [{ name: "about", file, fields }],
+    });
+    expect(about.fields).toEqual(expected);
   });
 });

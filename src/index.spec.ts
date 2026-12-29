@@ -1,4 +1,5 @@
-import { describe, expect, it } from "vitest";
+import fs from "node:fs";
+import { describe, expect, it, vi } from "vitest";
 import createNetlifyTypes from "./index.js";
 
 describe("Program API", () => {
@@ -30,5 +31,42 @@ describe("Program API", () => {
       const t = () => createNetlifyTypes("404");
       expect(t).toThrow();
     });
+  });
+});
+
+describe("Decap string fields", () => {
+  it("uses string for an omitted widget, richtext and UUID in object input", () => {
+    const types = createNetlifyTypes({
+      collections: [
+        {
+          name: "posts",
+          fields: [
+            { name: "title" },
+            { name: "summary", widget: "richtext", required: false },
+            { name: "id", widget: "uuid" },
+          ],
+        },
+      ],
+    });
+    expect(types).toContain("title: string;\n  summary?: string;\n  id: string;");
+  });
+
+  it("distinguishes omitted and unknown widgets in YAML", () => {
+    const read = vi.spyOn(fs, "readFileSync").mockReturnValueOnce(`
+collections:
+  - name: posts
+    fields:
+      - {name: title}
+      - {name: summary, widget: richtext}
+      - {name: id, widget: uuid}
+      - {name: custom, widget: unknown}
+`);
+    try {
+      expect(createNetlifyTypes("config.yml")).toContain(
+        "title: string;\n  summary: string;\n  id: string;\n  custom: any;",
+      );
+    } finally {
+      read.mockRestore();
+    }
   });
 });

@@ -47,6 +47,9 @@ export const resolveWidget =
 
 export const resolveType = (field: Field, options: ResolveOptions = {}): WidgetType => {
   switch (field.widget) {
+    case undefined:
+    case "richtext":
+    case "uuid":
     case "string":
     case "text":
     case "image":
@@ -71,7 +74,12 @@ export const resolveType = (field: Field, options: ResolveOptions = {}): WidgetT
     case "root":
       return { kind: "fields", fields: field.fields.map(resolveWidget(options)) };
     case "relation":
-      return { kind: "relation", collection: field.collection, field: field.value_field };
+      return {
+        kind: "relation",
+        collection: field.collection,
+        file: field.file,
+        field: field.value_field,
+      };
     case "hidden":
     default:
       // Unknown widgets in YAML resolve to any by default.

@@ -58,20 +58,12 @@ describe("Widget transformation", () => {
   );
 
   describe("Fields named body", () => {
-    it.each([
-      widget("body", "string"),
-      list("body", widget("item", "string")),
-      widget("body", { kind: "relation", collection: "posts", field: "title" }),
-    ])("omits a $type.kind field", (field) => {
-      expect(build([field])).toEqual([{ kind: "interface", name: "parent", properties: [] }]);
-    });
-
-    it("omits nested text but keeps sibling fields", () => {
+    it("keeps nested body and sibling fields", () => {
       const section = widget("section", [widget("body", "string"), widget("title", "string")]);
       expect(build([section])[0]).toEqual({
         kind: "interface",
         name: "parent_section",
-        properties: [property("title", text)],
+        properties: [property("body", text), property("title", text)],
       });
     });
 

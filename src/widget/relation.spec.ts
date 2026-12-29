@@ -166,3 +166,10 @@ describe("Structured relation resolution", () => {
     );
   });
 });
+
+it("uses the file name map before looking up the relation field", () => {
+  const fileNames = new Map([["settings", new Map([["general", "SiteInfo"]])]]);
+  const posts = object("posts", { cost: { ...relation("settings", "cost"), file: "general" } });
+  const [resolved] = resolveRelations([posts, object("SiteInfo", { cost: number })], { fileNames });
+  expect(resolved).toEqual(object("posts", { cost: number }));
+});

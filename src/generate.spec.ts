@@ -412,3 +412,144 @@ describe("Kitchen sink configuration", () => {
     expect(generateTypes(loadConfig("kitchen-sink.yml"), options)).toMatchSnapshot();
   });
 });
+
+describe("Document body", () => {
+  const fields: Field[] = [{ name: "body", widget: "richtext" }];
+
+  it.each([undefined, "frontmatter", "yaml-frontmatter", "toml-frontmatter", "json-frontmatter"])(
+    "separates the root body for %s",
+    (format) => {
+      const types = generateTypes({
+        collections: [
+          {
+            name: "posts",
+            format,
+            fields: [
+              ...fields,
+              { name: "sections", widget: "list", fields },
+              { name: "info", widget: "object", fields },
+            ],
+          },
+        ],
+      });
+      expect(types).toContain(
+        "interface posts {\n  sections: posts_sections[];\n  info: posts_info;\n}",
+      );
+      for (const name of ["posts_sections", "posts_info"])
+        expect(types).toContain(`interface ${name} {\n  body: string;`);
+    },
+  );
+});
+
+describe("File collection relations", () => {
+  const relation = (
+    name: string,
+    collection: string,
+    file: string,
+    value_field: string,
+  ): Extract<Field, { widget: "relation" }> => ({
+    name,
+    widget: "relation",
+    collection,
+    file,
+    value_field,
+  });
+
+  it("resolves list items with custom names and preserves multiple selection", () => {
+    const types = generateTypes(
+      {
+        collections: [
+          {
+            name: "posts",
+            fields: [{ ...relation("ids", "settings", "general", "authors.*.id"), multiple: true }],
+          },
+          {
+            name: "settings",
+            files: [
+              {
+                name: "general",
+                label: "Site Info",
+                file: "general.yml",
+                fields: [
+                  { name: "authors", widget: "list", fields: [{ name: "id", widget: "number" }] },
+                ],
+              },
+            ],
+          },
+        ],
+      },
+      { label: true, capitalize: true, delimiter: "__" },
+    );
+    expect(types).toContain("interface SiteInfo__Authors");
+    expect(types).toContain("ids: number[];");
+  });
+
+  it("distinguishes equal file names and does not guess missing targets", () => {
+    const types = generateTypes({
+      collections: [
+        { name: "first", files: [{ name: "general", fields: [{ name: "id", widget: "number" }] }] },
+        {
+          name: "second",
+          files: [{ name: "general", fields: [{ name: "id", widget: "boolean" }] }],
+        },
+        {
+          name: "posts",
+          fields: [
+            relation("a", "first", "general", "id"),
+            relation("b", "second", "general", "id"),
+            relation("c", "missing", "general", "id"),
+          ],
+        },
+      ],
+    });
+    expect(types).toContain("interface first_general");
+    expect(types).toContain("interface second_general");
+    expect(types).toContain("a: number;\n  b: boolean;\n  c: any;");
+  });
+
+  it("keeps folder and file references separate when labels differ", () => {
+    const types = generateTypes(
+      {
+        collections: [
+          { name: "authors", label: "People", fields: [{ name: "id", widget: "number" }] },
+          {
+            name: "settings",
+            files: [
+              { name: "authors", label: "Directory", fields: [{ name: "id", widget: "uuid" }] },
+            ],
+          },
+          {
+            name: "posts",
+            fields: [
+              { name: "author", widget: "relation", collection: "authors", value_field: "id" },
+              relation("editor", "settings", "authors", "id"),
+            ],
+          },
+        ],
+      },
+      { label: true },
+    );
+    expect(types).toContain("author: number;\n  editor: string;");
+  });
+
+  it("follows the same field name through two files and detects a cycle", () => {
+    const last: Field[] = [{ name: "id", widget: "uuid" }];
+    const config = {
+      collections: [
+        { name: "posts", fields: [relation("author", "settings", "first", "id")] },
+        {
+          name: "settings",
+          files: [
+            { name: "first", fields: [relation("id", "settings", "second", "id")] },
+            { name: "second", fields: last },
+          ],
+        },
+      ],
+    };
+    expect(generateTypes(config)).toContain("author: string;");
+    last[0] = relation("id", "settings", "first", "id");
+    expect(() => generateTypes(config)).toThrow(
+      "settings/first/id -> settings/second/id -> settings/first/id",
+    );
+  });
+});

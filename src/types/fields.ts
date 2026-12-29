@@ -14,7 +14,17 @@ interface MediaLibraryField {
 }
 
 interface CommonField extends BaseField {
-  widget: "string" | "text" | "markdown" | "map" | "date" | "datetime" | "color" | "hidden";
+  widget?:
+    | "string"
+    | "richtext"
+    | "uuid"
+    | "text"
+    | "markdown"
+    | "map"
+    | "date"
+    | "datetime"
+    | "color"
+    | "hidden";
 }
 
 interface BooleanField extends BaseField {
@@ -70,7 +80,9 @@ interface RelationField extends BaseField {
   widget: "relation";
   multiple?: boolean;
   collection: string;
+  file?: string;
   value_field: string;
+  search_fields?: string[];
 }
 
 interface RootField extends BaseField {
@@ -92,11 +104,14 @@ export type Field =
   | RootField;
 
 interface CollectionBase extends BaseField {
+  format?: string;
+  extension?: string;
   /** Normalization adds widget: "root". Accepted for backwards compatibility. */
   widget?: "root";
 }
 
 interface FileEntry extends BaseField {
+  file?: string;
   /** Normalization adds widget: "root". */
   widget?: "root";
   fields: Field[];

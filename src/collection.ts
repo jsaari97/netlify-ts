@@ -31,23 +31,55 @@ function validateFields(fields: unknown, path: string, variants = false): void {
   }
 }
 
-const toRootField = (record: UnknownRecord, name: string, context: string): Field => {
+type NormalizedRoot = Extract<Field, { widget: "root" }> & { fileCollection?: string };
+
+function usesFrontMatter(collection: UnknownRecord, file?: unknown): boolean {
+  const extension = typeof file === "string" ? file.split(".").pop() : collection.extension;
+  const format = collection.format || extension;
+  return format !== "json" && format !== "yaml" && format !== "yml" && format !== "toml";
+}
+
+const toRootField = (
+  record: UnknownRecord,
+  name: string,
+  context: string,
+  frontMatter: boolean,
+  fileCollection?: string,
+): NormalizedRoot => {
   if (!isArray(record.fields)) throw new Error(`${context} must have a fields array.`);
   validateFields(record.fields, `${context}.fields`);
-  // Widget-specific options are interpreted by the resolver.
-  return { ...record, name, widget: "root", fields: record.fields as Field[] };
+  // Only the root body is stored outside the front matter.
+  const fields = record.fields as Field[];
+  return {
+    ...record,
+    fileCollection,
+    name,
+    widget: "root",
+    fields: frontMatter ? fields.filter((field) => field.name !== "body") : fields,
+  };
 };
 
-const normalizeFileEntry = (file: unknown, collectionName: string): Field => {
+const normalizeFileEntry = (
+  file: unknown,
+  collectionName: string,
+  collection: UnknownRecord,
+): NormalizedRoot => {
   const fileName = isRecord(file) ? nameOf(file) : undefined;
   if (!isRecord(file) || fileName === undefined) {
     throw new Error(`File in collection "${collectionName}" must have a name string.`);
   }
 
-  return toRootField(file, fileName, `File "${fileName}" in collection "${collectionName}"`);
+  const context = `File "${fileName}" in collection "${collectionName}"`;
+  return toRootField(
+    file,
+    fileName,
+    context,
+    usesFrontMatter(collection, file.file),
+    collectionName,
+  );
 };
 
-export const normalizeCollection = (collection: unknown): Field[] => {
+export const normalizeCollection = (collection: unknown): NormalizedRoot[] => {
   const record = isRecord(collection) ? collection : {};
   const collectionName = nameOf(record);
   if (collectionName === undefined) {
@@ -55,12 +87,14 @@ export const normalizeCollection = (collection: unknown): Field[] => {
   }
 
   if (isArray(record.files)) {
-    return record.files.map((file) => normalizeFileEntry(file, collectionName));
+    return record.files.map((file) => normalizeFileEntry(file, collectionName, record));
   }
 
   if (!isArray(record.fields)) {
     throw new Error(`Collection "${collectionName}" must have a fields or files array.`);
   }
 
-  return [toRootField(record, collectionName, `Collection "${collectionName}"`)];
+  return [
+    toRootField(record, collectionName, `Collection "${collectionName}"`, usesFrontMatter(record)),
+  ];
 };

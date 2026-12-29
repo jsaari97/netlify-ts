@@ -9,6 +9,7 @@ import type {
 
 interface RelationOptions {
   collectionNames?: ReadonlyMap<string, string>;
+  fileNames?: ReadonlyMap<string, ReadonlyMap<string, string>>;
   delimiter?: string;
 }
 
@@ -32,6 +33,7 @@ export const resolveRelations = (
   definitions: Definition[],
   {
     collectionNames = new Map<string, string>(),
+    fileNames,
     delimiter = DEFAULT_DELIMITER,
   }: RelationOptions = {},
 ): ResolvedDefinition[] => {
@@ -68,7 +70,7 @@ export const resolveRelations = (
     return value;
   };
 
-  const lookupRelation = ({ collection, field }: Relation): TypeNode => {
+  const lookupRelation = ({ collection, file, field }: Relation): TypeNode => {
     if (!collection || !field) {
       throw new Error(
         `Invalid relation reference "${collection}/${field}". Expected collection/field.`,
@@ -77,6 +79,12 @@ export const resolveRelations = (
     // Template relation values such as "{{slug}}" resolve to plain strings.
     if (field.includes("{{")) return { kind: "primitive", name: "string" };
 
+    if (file !== undefined) {
+      const target = fileNames?.get(collection)?.get(file);
+      return target === undefined
+        ? { kind: "primitive", name: "any" }
+        : resolveFieldPath(target, field);
+    }
     const collectionName = collectionNames.get(collection) ?? collection;
     return resolveFieldPath(collectionName, field);
   };
@@ -91,7 +99,10 @@ export const resolveRelations = (
         continue;
       }
 
-      const reference = `${type.collection}/${type.field}`;
+      const reference =
+        type.file === undefined
+          ? `${type.collection}/${type.field}`
+          : `${type.collection}/${type.file}/${type.field}`;
       if (visited.has(reference)) {
         throw new Error(`Circular relation: ${[...visited, reference].join(" -> ")}`);
       }

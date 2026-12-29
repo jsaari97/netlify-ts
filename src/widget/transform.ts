@@ -5,30 +5,17 @@ import type { NetlifyTsOptions } from "../types.js";
 
 const isNestedWidget = (value: WidgetType): value is Widget => value.kind === "widget";
 
-const shouldIncludeField = ({ name, type }: Widget): boolean => {
-  // The Markdown body is stored separately from the front matter.
-  // Apply this rule at every depth. Keep fields that generate their own definitions.
-  if (name !== "body") return true;
-  switch (type.kind) {
-    case "primitive":
-    case "widget":
-    case "relation":
-      return false;
-    case "fields":
-    case "select":
-    case "typedList":
-      return true;
-  }
-};
+type RootWidget = Widget & { fileCollection?: string };
 
-export const buildDefinitions = (collections: Widget[], options: NetlifyTsOptions = {}) => {
+export const buildDefinitions = (collections: RootWidget[], options: NetlifyTsOptions = {}) => {
   const { nameOf, optionsName } = createNaming(options);
   const definitions: Definition[] = [];
   const collectionNames = new Map<string, string>();
+  const fileNames = new Map<string, Map<string, string>>();
 
   function buildProperties(value: WidgetType, parent: GeneratedName): Property[] {
     if (value.kind !== "fields") throw new Error(`Expected an object for "${parent.value}".`);
-    return value.fields.filter(shouldIncludeField).map((field) => buildProperty(field, parent));
+    return value.fields.map((field) => buildProperty(field, parent));
   }
 
   function buildVariants(parent: GeneratedName, { typeKey, variants }: TypedList): TypeNode {
@@ -106,9 +93,30 @@ export const buildDefinitions = (collections: Widget[], options: NetlifyTsOption
     return { name: widget.name, required, type };
   }
 
-  for (const collection of collections) {
-    const name = nameOf(collection);
-    collectionNames.set(collection.name, name.value);
+  // Qualify file interfaces only when their generated root names collide.
+  const roots = collections.map((root) => ({ root, name: nameOf(root) }));
+  const generatedCounts = new Map<string, number>();
+  const sourceCounts = new Map<string, number>();
+  for (const { root, name } of roots) {
+    generatedCounts.set(name.value, (generatedCounts.get(name.value) ?? 0) + 1);
+    sourceCounts.set(root.name, (sourceCounts.get(root.name) ?? 0) + 1);
+  }
+
+  for (const { root: collection, name: original } of roots) {
+    let name = original;
+    const parent = collection.fileCollection;
+    if (parent !== undefined) {
+      if ((generatedCounts.get(original.value) ?? 0) > 1) {
+        name = nameOf(collection, nameOf({ name: parent }));
+      }
+      const files = fileNames.get(parent) ?? new Map<string, string>();
+      files.set(collection.name, name.value);
+      fileNames.set(parent, files);
+    }
+    // Preserve direct lookup by the original name for unambiguous roots.
+    if (parent === undefined || sourceCounts.get(collection.name) === 1) {
+      collectionNames.set(collection.name, name.value);
+    }
     definitions.push({
       kind: "interface",
       name: name.value,
@@ -116,5 +124,5 @@ export const buildDefinitions = (collections: Widget[], options: NetlifyTsOption
     });
   }
 
-  return { definitions, collectionNames };
+  return { definitions, collectionNames, fileNames };
 };

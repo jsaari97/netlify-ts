@@ -34,6 +34,8 @@ export const toCapitalized = (str: string) =>
 export const toDelimiter = (str: string, delimiter: string) =>
   str.replace(/[^a-z\d]+/gi, () => delimiter);
 
+type NamingSource = Pick<Widget, "name" | "label" | "singularLabel">;
+
 export interface GeneratedName {
   readonly value: string;
   readonly parts: readonly string[];
@@ -44,7 +46,7 @@ export const createNaming = ({
   capitalize = false,
   delimiter = DEFAULT_DELIMITER,
 }: NetlifyTsOptions) => {
-  const sourceName = (widget: Widget): string =>
+  const sourceName = (widget: NamingSource): string =>
     label ? toCamelCase(widget.singularLabel || widget.label || widget.name) : widget.name;
 
   const formatPart = (part: string): string =>
@@ -61,7 +63,7 @@ export const createNaming = ({
     return { value, parts };
   };
 
-  const nameOf = (widget: Widget, parent?: GeneratedName): GeneratedName =>
+  const nameOf = (widget: NamingSource, parent?: GeneratedName): GeneratedName =>
     formatName([...(parent?.parts ?? []), sourceName(widget)]);
 
   const optionsName = (name: GeneratedName): GeneratedName =>
