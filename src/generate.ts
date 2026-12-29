@@ -3,15 +3,8 @@ import { pullCollection } from "./collection.js";
 import { DEFAULT_DELIMITER } from "./constants.js";
 import { render } from "./render.js";
 import type { NetlifyCMSConfig, NetlifyTsOptions } from "./types.js";
+import { validateDelimiter } from "./widget/naming.js";
 import { buildDefinitions, resolveRelations, resolveWidget } from "./widget.js";
-
-const validateDelimiter = (delimiter: string): void => {
-  if (/[^$\p{ID_Continue}\u200C\u200D]/u.test(delimiter)) {
-    throw new Error(
-      "Invalid delimiter. Use characters permitted in TypeScript identifiers or an empty string.",
-    );
-  }
-};
 
 const validateDefinitions = (definitions: readonly Definition[]): void => {
   const names = new Set<string>();

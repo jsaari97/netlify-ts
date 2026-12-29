@@ -11,6 +11,17 @@ const reservedNames = new Set(
   ),
 );
 
+const IDENTIFIER_START = /^[$_\p{ID_Start}]/u;
+const INVALID_DELIMITER_CHARACTER = /[^$\p{ID_Continue}\u200C\u200D]/u;
+
+export const validateDelimiter = (delimiter: string): void => {
+  if (INVALID_DELIMITER_CHARACTER.test(delimiter)) {
+    throw new Error(
+      "Invalid delimiter. Use characters permitted in TypeScript identifiers or an empty string.",
+    );
+  }
+};
+
 export const toCamelCase = (str: string): string =>
   str.replace(/([^a-z\d]+)([a-z\d])/gi, (match, delimiter, char) => char.toUpperCase());
 
@@ -23,27 +34,38 @@ export const toCapitalized = (str: string) =>
 export const toDelimiter = (str: string, delimiter: string) =>
   str.replace(/[^a-z\d]+/gi, () => delimiter);
 
+export interface GeneratedName {
+  readonly value: string;
+  readonly parts: readonly string[];
+}
+
 export const createNaming = ({
   label = DEFAULT_LABEL,
   capitalize = false,
   delimiter = DEFAULT_DELIMITER,
 }: NetlifyTsOptions) => {
-  const identifier = (name: string) => {
-    const formatted = toDelimiter(capitalize ? toCapitalized(name) : name, delimiter);
-    if (reservedNames.has(formatted) || !/^[$_\p{ID_Start}]/u.test(formatted)) {
-      return `_${formatted}`;
-    }
-    return formatted;
+  const sourceName = (widget: Widget): string =>
+    label ? toCamelCase(widget.singularLabel || widget.label || widget.name) : widget.name;
+
+  const formatPart = (part: string): string =>
+    toDelimiter(capitalize ? toCapitalized(part) : part, delimiter);
+
+  const formatName = (parts: readonly string[]): GeneratedName => {
+    const formattedParts = parts.map(formatPart);
+    const formatted = formattedParts.join(delimiter);
+    // Keep a reserved root segment's prefix on nested names.
+    const hasReservedRoot = reservedNames.has(formattedParts[0] ?? "");
+    // Empty delimiters can join parts into a keyword, e.g. "i" + "f" -> "if".
+    const isReserved = hasReservedRoot || reservedNames.has(formatted);
+    const value = isReserved || !IDENTIFIER_START.test(formatted) ? `_${formatted}` : formatted;
+    return { value, parts };
   };
 
-  const nameOf = (widget: Widget, parent = "") => {
-    const source = label
-      ? toCamelCase(widget.singularLabel || widget.label || widget.name)
-      : widget.name;
-    const name = identifier(source);
-    return parent ? identifier(`${parent}_${name}`) : name;
-  };
+  const nameOf = (widget: Widget, parent?: GeneratedName): GeneratedName =>
+    formatName([...(parent?.parts ?? []), sourceName(widget)]);
 
-  const optionsName = (name: string) => identifier(`${name}_options`);
+  const optionsName = (name: GeneratedName): GeneratedName =>
+    formatName([...name.parts, "options"]);
+
   return { nameOf, optionsName };
 };

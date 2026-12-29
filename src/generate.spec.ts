@@ -377,6 +377,53 @@ describe("Output testing", () => {
     expect(generateTypes(config, { delimiter: "__" })).toMatchSnapshot();
   });
 
+  it("should support a unicode delimiter for type names", () => {
+    const types = generateTypes(
+      {
+        collections: [
+          {
+            name: "posts",
+            widget: "root",
+            fields: [
+              {
+                name: "author",
+                widget: "object",
+                fields: [{ name: "name", widget: "string" }],
+              },
+            ],
+          },
+        ],
+      },
+      { delimiter: "é" },
+    );
+
+    expect(types).toContain("export interface postséauthor {");
+    expect(types).toContain("author: postséauthor;");
+  });
+
+  it("keeps the leading underscore of a nested field after the default delimiter", () => {
+    const types = generateTypes({
+      collections: [{ name: "posts", fields: [{ name: "_meta", widget: "object", fields: [] }] }],
+    });
+
+    expect(types).toContain("export interface posts__meta {");
+    expect(types).toContain("_meta: posts__meta;");
+  });
+
+  it("keeps the reserved collection prefix on nested types with an empty delimiter", () => {
+    const types = generateTypes(
+      {
+        collections: [
+          { name: "class", fields: [{ name: "author", widget: "object", fields: [] }] },
+        ],
+      },
+      { delimiter: "" },
+    );
+
+    expect(types).toContain("export interface _classauthor {");
+    expect(types).toContain("author: _classauthor;");
+  });
+
   it("should support label, capitalization and delimiter at the same time", () => {
     const config = loadConfig("kitchen-sink.yml");
 

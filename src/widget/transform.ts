@@ -1,5 +1,5 @@
 import type { TypedList, Widget, WidgetType } from "../types/widgets.js";
-import { createNaming } from "./naming.js";
+import { createNaming, type GeneratedName } from "./naming.js";
 import type { Definition, InterfaceDefinition, Property, TypeNode } from "../types/definitions.js";
 import type { NetlifyTsOptions } from "../types.js";
 
@@ -25,12 +25,12 @@ export const buildDefinitions = (collections: Widget[], options: NetlifyTsOption
   const definitions: Definition[] = [];
   const collectionNames = new Map<string, string>();
 
-  function propertiesOf(value: WidgetType, name: string): Property[] {
-    if (value.kind !== "fields") throw new Error(`Expected an object for "${name}".`);
-    return value.fields.filter(includeField).map((field) => buildProperty(field, name));
+  function propertiesOf(value: WidgetType, parent: GeneratedName): Property[] {
+    if (value.kind !== "fields") throw new Error(`Expected an object for "${parent.value}".`);
+    return value.fields.filter(includeField).map((field) => buildProperty(field, parent));
   }
 
-  function buildVariants(parent: string, { typeKey, variants }: TypedList): TypeNode {
+  function buildVariants(parent: GeneratedName, { typeKey, variants }: TypedList): TypeNode {
     const interfaces = variants.map((variant): InterfaceDefinition => {
       const name = nameOf(variant, parent);
       const discriminator: Property = {
@@ -40,7 +40,7 @@ export const buildDefinitions = (collections: Widget[], options: NetlifyTsOption
       };
       return {
         kind: "interface",
-        name,
+        name: name.value,
         properties: [discriminator, ...propertiesOf(variant.type, name)],
       };
     });
@@ -50,13 +50,17 @@ export const buildDefinitions = (collections: Widget[], options: NetlifyTsOption
     return { kind: "union", members: interfaces.map(({ name }) => ({ kind: "reference", name })) };
   }
 
-  function buildValue(value: Exclude<WidgetType, Widget>, name: string): TypeNode {
+  function buildValue(value: Exclude<WidgetType, Widget>, name: GeneratedName): TypeNode {
     switch (value.kind) {
       case "primitive":
         return { kind: "primitive", name: value.name };
       case "fields":
-        definitions.push({ kind: "interface", name, properties: propertiesOf(value, name) });
-        return { kind: "reference", name };
+        definitions.push({
+          kind: "interface",
+          name: name.value,
+          properties: propertiesOf(value, name),
+        });
+        return { kind: "reference", name: name.value };
       case "relation":
         return value;
       case "typedList":
@@ -65,18 +69,18 @@ export const buildDefinitions = (collections: Widget[], options: NetlifyTsOption
         const alias = optionsName(name);
         definitions.push({
           kind: "alias",
-          name: alias,
+          name: alias.value,
           type: {
             kind: "union",
             members: value.options.map((option) => ({ kind: "literal", value: option })),
           },
         });
-        return { kind: "reference", name: alias };
+        return { kind: "reference", name: alias.value };
       }
     }
   }
 
-  function unwrapList(widget: Widget, parent: string) {
+  function unwrapList(widget: Widget, parent: GeneratedName) {
     let item = widget;
     let name = nameOf(item, parent);
     let required = item.required;
@@ -93,7 +97,7 @@ export const buildDefinitions = (collections: Widget[], options: NetlifyTsOption
     return { value: item.type, name, required, dimensions };
   }
 
-  function buildProperty(widget: Widget, parent: string): Property {
+  function buildProperty(widget: Widget, parent: GeneratedName): Property {
     const { value, name, required, dimensions } = unwrapList(widget, parent);
     let type = buildValue(value, name);
     for (let i = 0; i < dimensions; i++) type = { kind: "array", item: type };
@@ -102,8 +106,12 @@ export const buildDefinitions = (collections: Widget[], options: NetlifyTsOption
 
   for (const collection of collections) {
     const name = nameOf(collection);
-    collectionNames.set(collection.name, name);
-    definitions.push({ kind: "interface", name, properties: propertiesOf(collection.type, name) });
+    collectionNames.set(collection.name, name.value);
+    definitions.push({
+      kind: "interface",
+      name: name.value,
+      properties: propertiesOf(collection.type, name),
+    });
   }
 
   return { definitions, collectionNames };
