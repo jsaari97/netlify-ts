@@ -4,7 +4,13 @@ import { DEFAULT_DELIMITER } from "../constants.js";
 export const resolveRelations =
   ({ delimiter = DEFAULT_DELIMITER } = {}) =>
   (type: string, _i: number, typeArray: string[]): string => {
-    return type.replace(/(~.*?)(;|\[)/g, (_s, match: string, closingChar: string) => {
+    // Match quoted strings first so their contents cannot become relation references.
+    const token = /"(?:[^"\\]|\\.)*"|~.*?(?=;|\[)/g;
+    return type.replace(token, (match) => {
+      if (match.startsWith('"')) {
+        return match;
+      }
+
       const resolveType = (relationType: string) => {
         const [, collectionName, fieldPath] = relationType.match(/^~(.*)\/(.*)/) ?? [];
 
@@ -45,8 +51,6 @@ export const resolveRelations =
         return walker(collectionName, "any");
       };
 
-      const fieldType = resolveType(match);
-
-      return `${fieldType}${closingChar}`;
+      return resolveType(match);
     });
   };

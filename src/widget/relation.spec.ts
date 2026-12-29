@@ -9,6 +9,18 @@ describe("resolveRelation", () => {
     "interface authors { name: string; location: authors_location; publisher: ~publisher/name; status: authors_status_options; }",
   ];
 
+  it("preserves tildes in select options, including text that looks like a relation", () => {
+    const options = 'type choices = "~" | "~authors/name" | "about \\"~10\\"";';
+    expect([...types, options].map(resolveRelations()).at(-1)).toBe(options);
+  });
+
+  it("resolves relations beside quoted keys and literal values", () => {
+    const input = 'interface posts { "~key": "~authors/name"; author: ~authors/name; }';
+    expect([...types, input].map(resolveRelations()).at(-1)).toBe(
+      'interface posts { "~key": "~authors/name"; author: string; }',
+    );
+  });
+
   it("should resolve simple relations", () => {
     const input = [...types, "interface posts { title: string; author?: ~authors/name; }"];
 
