@@ -42,7 +42,7 @@ export type kitchenSink_select_numeric_options = 1 | 2 | 3;
 export type kitchenSink_object_select_options = "a" | "b" | "c";
 
 export interface kitchenSink_object {
-  post: any;
+  post: string;
   string: string;
   boolean: boolean;
   text: string;
@@ -77,7 +77,7 @@ export interface kitchenSink_list_object_list_object {
 }
 
 export interface kitchenSink_list_object_list {
-  post: any;
+  post: string;
   string: string;
   boolean: boolean;
   text: string;
@@ -165,7 +165,7 @@ export interface kitchenSink_code_alt {
 }
 
 export interface kitchenSink {
-  post: any;
+  post: string;
   title: string;
   boolean: boolean;
   map: string;
@@ -234,7 +234,7 @@ export type KitchenSink_SelectNumeric_options = 1 | 2 | 3;
 export type KitchenSink_Object_Select_options = "a" | "b" | "c";
 
 export interface KitchenSink_Object {
-  post: any;
+  post: string;
   string: string;
   boolean: boolean;
   text: string;
@@ -269,7 +269,7 @@ export interface KitchenSink_List_Object_List_Object {
 }
 
 export interface KitchenSink_List_Object_List {
-  post: any;
+  post: string;
   string: string;
   boolean: boolean;
   text: string;
@@ -357,7 +357,7 @@ export interface KitchenSink_CodeAltBlock {
 }
 
 export interface KitchenSink {
-  post: any;
+  post: string;
   title: string;
   boolean: boolean;
   map: string;
@@ -426,7 +426,7 @@ export type KitchenSink_Select_Numeric_Options = 1 | 2 | 3;
 export type KitchenSink_Object_Select_Options = "a" | "b" | "c";
 
 export interface KitchenSink_Object {
-  post: any;
+  post: string;
   string: string;
   boolean: boolean;
   text: string;
@@ -461,7 +461,7 @@ export interface KitchenSink_List_Object_List_Object {
 }
 
 export interface KitchenSink_List_Object_List {
-  post: any;
+  post: string;
   string: string;
   boolean: boolean;
   text: string;
@@ -549,7 +549,7 @@ export interface KitchenSink_Code_Alt {
 }
 
 export interface KitchenSink {
-  post: any;
+  post: string;
   title: string;
   boolean: boolean;
   map: string;
@@ -618,7 +618,7 @@ export type kitchenSink-select-numeric-options = 1 | 2 | 3;
 export type kitchenSink-object-select-options = "a" | "b" | "c";
 
 export interface kitchenSink-object {
-  post: any;
+  post: string;
   string: string;
   boolean: boolean;
   text: string;
@@ -653,7 +653,7 @@ export interface kitchenSink-list-object-list-object {
 }
 
 export interface kitchenSink-list-object-list {
-  post: any;
+  post: string;
   string: string;
   boolean: boolean;
   text: string;
@@ -741,7 +741,7 @@ export interface kitchenSink-code-alt {
 }
 
 export interface kitchenSink {
-  post: any;
+  post: string;
   title: string;
   boolean: boolean;
   map: string;
@@ -810,7 +810,7 @@ export type KitchenSinkSelectNumericOptions = 1 | 2 | 3;
 export type KitchenSinkObjectSelectOptions = "a" | "b" | "c";
 
 export interface KitchenSinkObject {
-  post: any;
+  post: string;
   string: string;
   boolean: boolean;
   text: string;
@@ -845,7 +845,7 @@ export interface KitchenSinkListObjectListObject {
 }
 
 export interface KitchenSinkListObjectList {
-  post: any;
+  post: string;
   string: string;
   boolean: boolean;
   text: string;
@@ -933,7 +933,7 @@ export interface KitchenSinkCodeAltBlock {
 }
 
 export interface KitchenSink {
-  post: any;
+  post: string;
   title: string;
   boolean: boolean;
   map: string;

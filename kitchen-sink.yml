@@ -112,7 +112,7 @@ collections: # A list of collections the CMS should be able to edit
     fields:
       - label: "Related Post"
         name: "post"
-        widget: "relationKitchenSinkPost"
+        widget: "relation"
         collection: "posts"
         display_fields: ["title", "date"]
         search_fields: ["title", "body"]
@@ -158,7 +158,7 @@ collections: # A list of collections the CMS should be able to edit
         fields:
           - label: "Related Post"
             name: "post"
-            widget: "relationKitchenSinkPost"
+            widget: "relation"
             collection: "posts"
             search_fields: ["title", "body"]
             value_field: "title"
@@ -206,7 +206,7 @@ collections: # A list of collections the CMS should be able to edit
                 fields:
                   - label: "Related Post"
                     name: "post"
-                    widget: "relationKitchenSinkPost"
+                    widget: "relation"
                     collection: "posts"
                     search_fields: ["title", "body"]
                     value_field: "title"
