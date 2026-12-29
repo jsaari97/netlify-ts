@@ -1,5 +1,14 @@
+import { beforeAll, describe, expect, it, onTestFinished } from "vitest";
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, copyFileSync, mkdirSync, rmSync, writeFileSync, readFileSync, existsSync } from "node:fs";
+import {
+  mkdtempSync,
+  copyFileSync,
+  mkdirSync,
+  rmSync,
+  writeFileSync,
+  readFileSync,
+  existsSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -40,21 +49,60 @@ describe("ESM integration", () => {
     expect(result.stdout.trim()).toBe("function");
   });
 
-  it("runs CLI through bin entry and writes output", () => {
-    const workdir = mkdtempSync(path.join(projectRoot, ".tmp-netlify-ts-cli-"));
-    const outputPath = `${path.basename(workdir)}/types.ts`;
-    const outputFile = path.resolve(projectRoot, outputPath);
+  const configPath = path.join(projectRoot, "kitchen-sink.yml");
 
-    const result = runNode(
-      [runScript, path.resolve(projectRoot, "kitchen-sink.yml"), outputPath],
-      projectRoot,
+  const createWorkdir = () => {
+    const dir = mkdtempSync(path.join(tmpdir(), "netlify-ts-cli-"));
+    onTestFinished(() => rmSync(dir, { recursive: true, force: true }));
+    return dir;
+  };
+
+  it("generates TypeScript that compiles without errors", () => {
+    const workdir = createWorkdir();
+    const result = runNode([runScript, configPath, "types.ts"], workdir);
+
+    expect(result.status, result.stderr).toBe(0);
+    expect(readFileSync(path.join(workdir, "types.ts"), "utf8")).toContain("export interface");
+
+    const compiler = runNode(
+      [
+        fileURLToPath(import.meta.resolve("typescript/bin/tsc")),
+        "--noEmit",
+        "--strict",
+        "--skipLibCheck",
+        "types.ts",
+      ],
+      workdir,
     );
+    expect(compiler.status, compiler.stdout + compiler.stderr).toBe(0);
+  });
 
-    expect(result.status).toBe(0);
-    expect(existsSync(outputFile)).toBe(true);
-    expect(readFileSync(outputFile, "utf8")).toContain("export interface");
+  it("reports a missing input file and exits with an error", () => {
+    const workdir = createWorkdir();
+    const result = runNode([runScript, "missing.yml", "types.ts"], workdir);
 
-    rmSync(workdir, { recursive: true, force: true });
+    expect(result.stderr).toContain("missing.yml");
+    expect(result.status).toBe(1);
+    expect(existsSync(path.join(workdir, "types.ts"))).toBe(false);
+  });
+
+  it("reports invalid YAML and exits with an error", () => {
+    const workdir = createWorkdir();
+    writeFileSync(path.join(workdir, "invalid.yml"), "collections: [");
+    const result = runNode([runScript, "invalid.yml", "types.ts"], workdir);
+
+    expect(result.stderr).toContain("collections: [");
+    expect(result.status).toBe(1);
+    expect(existsSync(path.join(workdir, "types.ts"))).toBe(false);
+  });
+
+  it("exits with an error when the output file is a directory", () => {
+    const workdir = createWorkdir();
+    mkdirSync(path.join(workdir, "types.ts"));
+    const result = runNode([runScript, configPath, "types.ts"], workdir);
+
+    expect(result.stderr).toContain("types.ts");
+    expect(result.status).toBe(1);
   });
 
   it("fails with a clear error when build output is missing", () => {
@@ -81,7 +129,10 @@ describe("ESM integration", () => {
     mkdirSync(libdir, { recursive: true });
 
     copyFileSync(runScript, path.join(bindir, "run.js"));
-    writeFileSync(path.join(libdir, "cli.js"), 'export const run = async () => { console.log("RUN_OK"); };');
+    writeFileSync(
+      path.join(libdir, "cli.js"),
+      'export const run = async () => { console.log("RUN_OK"); };',
+    );
 
     const result = runNode([path.join(bindir, "run.js")], workdir);
 

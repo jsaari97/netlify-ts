@@ -1,7 +1,9 @@
-import yaml from "js-yaml";
+import { CORE_SCHEMA, load, mergeTag } from "js-yaml";
 import fs from "fs";
 import path from "path";
 import type { NetlifyCMSConfig } from "./types.js";
+
+const schema = CORE_SCHEMA.withTags(mergeTag);
 
 export const loadConfig = (config: string | NetlifyCMSConfig): NetlifyCMSConfig => {
   let data;
@@ -14,7 +16,7 @@ export const loadConfig = (config: string | NetlifyCMSConfig): NetlifyCMSConfig 
     data = loadConfigFile(config);
   }
 
-  if (typeof data !== "object" || !data.collections) {
+  if (typeof data !== "object" || !data?.collections) {
     throw new Error("Failed loading collections from config");
   }
 
@@ -28,5 +30,5 @@ const loadConfigFile = (fileName: string): NetlifyCMSConfig => {
 
   const file = fs.readFileSync(path.resolve(process.cwd(), fileName), "utf8");
 
-  return yaml.load(file) as NetlifyCMSConfig;
+  return load(file, { schema }) as NetlifyCMSConfig;
 };

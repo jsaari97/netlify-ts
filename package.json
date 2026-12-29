@@ -29,41 +29,30 @@
   ],
   "scripts": {
     "prebuild": "rm -rf lib",
-    "build": "tsc",
-    "test": "node --experimental-vm-modules ./node_modules/jest/bin/jest.js",
-    "lint": "eslint --fix",
+    "build": "tsc -p tsconfig.build.json",
+    "test": "vitest run",
+    "lint": "oxlint --deny-warnings src bin vitest.config.mts",
     "kitchen-sink": "node ./bin/run.js kitchen-sink.yml",
-    "prepublishOnly": "npm run build"
+    "prepublishOnly": "npm run build",
+    "type-check": "tsc --noEmit",
+    "format": "oxfmt --write src bin vitest.config.mts",
+    "format:check": "oxfmt --check src bin vitest.config.mts"
   },
   "dependencies": {
-    "js-yaml": "^4.0.0",
-    "ora": "^9.3.0",
+    "js-yaml": "^5.6.2",
+    "ora": "^10.0.0",
     "yargs": "^18.0.0"
   },
   "devDependencies": {
-    "@types/jest": "^30.0.0",
-    "@types/js-yaml": "^4.0.0",
     "@types/node": "^24.12.4",
     "@types/yargs": "^17.0.2",
-    "@typescript-eslint/eslint-plugin": "^8.56.1",
-    "@typescript-eslint/parser": "^8.56.1",
-    "eslint": "^10.0.3",
-    "eslint-config-prettier": "^10.1.8",
-    "husky": "^9.1.7",
-    "jest": "^30.2.0",
-    "lint-staged": "^17.0.6",
-    "prettier": "^3.8.1",
-    "ts-jest": "^29.0.3",
-    "ts-node": "^10.0.0",
-    "typescript": "^6.0.3"
+    "@vitest/coverage-v8": "^5.1.2",
+    "oxfmt": "^0.84.0",
+    "oxlint": "^1.99.0",
+    "typescript": "^6.0.3",
+    "vitest": "^5.1.2"
   },
-  "husky": {
-    "hooks": {
-      "pre-commit": "lint-staged"
-    }
-  },
-  "lint-staged": {
-    "*.{ts,js}": "eslint --cache --fix",
-    "*.{ts,js,css,md}": "prettier --write"
+  "engines": {
+    "node": ">=22.12.0"
   }
 }

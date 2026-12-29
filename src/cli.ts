@@ -32,7 +32,7 @@ const args = yargs(hideBin(process.argv))
     default: DEFAULT_DELIMITER,
     describe: "type name delimiter. e.g. 'Posts_Author'",
     type: "string",
-}).argv;
+  }).argv;
 
 export const run = async (): Promise<void> => {
   let spinner: Ora | undefined;
@@ -72,6 +72,7 @@ export const run = async (): Promise<void> => {
 
     spinner.succeed();
   } catch (error: unknown) {
+    process.exitCode = 1;
     const message = error instanceof Error ? error.message : String(error);
 
     if (spinner) {

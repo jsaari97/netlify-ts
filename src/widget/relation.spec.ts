@@ -1,3 +1,4 @@
+import { describe, expect, it } from "vitest";
 import { resolveRelations } from "./relation.js";
 
 describe("resolveRelation", () => {

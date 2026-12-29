@@ -1,3 +1,4 @@
+import { describe, expect, it } from "vitest";
 import { loadConfig } from "./input.js";
 import { generateTypes, hasExternalMediaLibrary } from "./generate.js";
 

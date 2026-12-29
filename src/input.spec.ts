@@ -1,13 +1,16 @@
-import yaml from "js-yaml";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { load, YAMLException } from "js-yaml";
 import fs from "fs";
 import { loadConfig } from "./input.js";
 import type { NetlifyCMSConfig } from "./types.js";
 
-const mockConfigObject = yaml.load(
-  fs.readFileSync("kitchen-sink.yml", "utf-8"),
-) as NetlifyCMSConfig;
+const mockConfigObject = load(fs.readFileSync("kitchen-sink.yml", "utf-8")) as NetlifyCMSConfig;
 
 describe("Load configuration", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
   it("should return collections from yaml config file", () => {
     const { collections } = loadConfig("kitchen-sink.yml");
 
@@ -20,6 +23,23 @@ describe("Load configuration", () => {
 
     expect(collections.length).toBeDefined();
     expect(collections).toEqual(mockConfigObject.collections);
+  });
+
+  it("merges shared collection settings from YAML anchors", () => {
+    vi.spyOn(fs, "readFileSync").mockReturnValueOnce(`
+defaults: &defaults
+  create: true
+collections:
+  - <<: *defaults
+    name: posts
+`);
+
+    expect(loadConfig("config.yml").collections).toEqual([{ name: "posts", create: true }]);
+  });
+
+  it("rejects an empty YAML file", () => {
+    vi.spyOn(fs, "readFileSync").mockReturnValueOnce("");
+    expect(() => loadConfig("empty.yml")).toThrow(YAMLException);
   });
 
   it("should throw if invalid filetype", () => {

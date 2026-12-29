@@ -1,3 +1,4 @@
+import { describe, expect, it } from "vitest";
 import type { Widget } from "../types.js";
 import {
   nestedDepth,

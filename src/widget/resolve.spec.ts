@@ -1,3 +1,4 @@
+import { describe, expect, it, test } from "vitest";
 import { resolveWidget, resolveType } from "./resolve.js";
 
 describe("Resolve widget shape", () => {
@@ -95,7 +96,7 @@ describe("Resolve widget type", () => {
     });
 
     it("should return number if value_type is invalid", () => {
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      // oxlint-disable-next-line typescript/no-explicit-any
       expect(resolveType({ name: "name", widget: "number", value_type: "number" as any })).toEqual(
         "number",
       );

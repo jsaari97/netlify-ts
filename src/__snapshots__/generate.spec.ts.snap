@@ -1,6 +1,6 @@
-// Jest Snapshot v1, https://jestjs.io/docs/snapshot-testing
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
 
-exports[`Output testing should parse kitchen sink correctly 1`] = `
+exports[`Output testing > should parse kitchen sink correctly 1`] = `
 "/* eslint-disable */
 export interface posts {
   title: string;
@@ -192,7 +192,7 @@ export interface kitchenSink {
 "
 `;
 
-exports[`Output testing should parse kitchen sink with label option 1`] = `
+exports[`Output testing > should parse kitchen sink with label option 1`] = `
 "/* eslint-disable */
 export interface Post {
   title: string;
@@ -384,7 +384,7 @@ export interface KitchenSink {
 "
 `;
 
-exports[`Output testing should support capitalization of type names 1`] = `
+exports[`Output testing > should support capitalization of type names 1`] = `
 "/* eslint-disable */
 export interface Posts {
   title: string;
@@ -576,7 +576,7 @@ export interface KitchenSink {
 "
 `;
 
-exports[`Output testing should support custom delimiter for type names 1`] = `
+exports[`Output testing > should support custom delimiter for type names 1`] = `
 "/* eslint-disable */
 export interface posts {
   title: string;
@@ -768,7 +768,7 @@ export interface kitchenSink {
 "
 `;
 
-exports[`Output testing should support label, capitalization and delimiter at the same time 1`] = `
+exports[`Output testing > should support label, capitalization and delimiter at the same time 1`] = `
 "/* eslint-disable */
 export interface Post {
   title: string;

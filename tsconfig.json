@@ -9,10 +9,12 @@
     "skipLibCheck": true,
     "forceConsistentCasingInFileNames": true,
     "declaration": true,
-    "rootDir": "src",
+    "rootDir": ".",
     "outDir": "lib",
-    "types": ["node"]
+    "types": ["node"],
+    "noEmit": true,
+    "isolatedModules": true
   },
-  "include": ["src"],
-  "exclude": ["node_modules", "lib", "*/**/*.spec.ts"]
+  "include": ["src", "vitest.config.mts"],
+  "exclude": ["node_modules", "lib"]
 }

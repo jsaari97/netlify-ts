@@ -23,6 +23,8 @@ This package generates a [TypeScript](https://www.typescriptlang.org/) schema of
 
 # Installation
 
+This package requires Node.js 22.12 or later. Use Node.js 24 for development.
+
 ```bash
 npm install -D netlify-ts
 ```
