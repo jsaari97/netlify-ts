@@ -57,9 +57,49 @@ describe("Widget transformation", () => {
     },
   );
 
-  it("omits the body field", () => {
-    expect(build([widget("body", "string")])).toEqual([
-      { kind: "interface", name: "parent", properties: [] },
+  describe("Fields named body", () => {
+    it.each([
+      widget("body", "string"),
+      list("body", widget("item", "string")),
+      widget("body", { kind: "relation", collection: "posts", field: "title" }),
+    ])("omits a $type.kind field", (field) => {
+      expect(build([field])).toEqual([{ kind: "interface", name: "parent", properties: [] }]);
+    });
+
+    it("omits nested text but keeps sibling fields", () => {
+      const section = widget("section", [widget("body", "string"), widget("title", "string")]);
+      expect(build([section])[0]).toEqual({
+        kind: "interface",
+        name: "parent_section",
+        properties: [property("title", text)],
+      });
+    });
+
+    it.each([
+      [widget("body", []), reference("parent_body")],
+      [list("body", [widget("title", "string")]), array(reference("parent_body"))],
+      [widget("body", { kind: "select", options: ["a"] }), reference("parent_body_options")],
+      [
+        list("body", { kind: "typedList", typeKey: "type", variants: [widget("hero", [])] }),
+        array({ kind: "union", members: [reference("parent_body_hero")] }),
+      ],
+    ] as const)("keeps the generated type for %j", (field, type) => {
+      expect(build([field]).at(-1)).toEqual({
+        kind: "interface",
+        name: "parent",
+        properties: [property("body", type)],
+      });
+    });
+  });
+
+  it("makes the outer list optional when an intermediate list is optional", () => {
+    const row = widget("row", widget("cell", "string"), { multiple: true, required: false });
+    expect(build([list("grid", row)])).toEqual([
+      {
+        kind: "interface",
+        name: "parent",
+        properties: [property("grid", array(array(text)), false)],
+      },
     ]);
   });
 

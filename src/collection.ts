@@ -38,7 +38,7 @@ const toRootField = (record: UnknownRecord, name: string, context: string): Fiel
   return { ...record, name, widget: "root", fields: record.fields as Field[] };
 };
 
-const pullFile = (file: unknown, collectionName: string): Field => {
+const normalizeFileEntry = (file: unknown, collectionName: string): Field => {
   const fileName = isRecord(file) ? nameOf(file) : undefined;
   if (!isRecord(file) || fileName === undefined) {
     throw new Error(`File in collection "${collectionName}" must have a name string.`);
@@ -47,7 +47,7 @@ const pullFile = (file: unknown, collectionName: string): Field => {
   return toRootField(file, fileName, `File "${fileName}" in collection "${collectionName}"`);
 };
 
-export const pullCollection = (collection: unknown): Field[] => {
+export const normalizeCollection = (collection: unknown): Field[] => {
   const record = isRecord(collection) ? collection : {};
   const collectionName = nameOf(record);
   if (collectionName === undefined) {
@@ -55,7 +55,7 @@ export const pullCollection = (collection: unknown): Field[] => {
   }
 
   if (isArray(record.files)) {
-    return record.files.map((file) => pullFile(file, collectionName));
+    return record.files.map((file) => normalizeFileEntry(file, collectionName));
   }
 
   if (!isArray(record.fields)) {

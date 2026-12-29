@@ -5,8 +5,9 @@ import type { NetlifyTsOptions } from "../types.js";
 
 const isNestedWidget = (value: WidgetType): value is Widget => value.kind === "widget";
 
-const includeField = ({ name, type }: Widget): boolean => {
+const shouldIncludeField = ({ name, type }: Widget): boolean => {
   // The Markdown body is stored separately from the front matter.
+  // Apply this rule at every depth. Keep fields that generate their own definitions.
   if (name !== "body") return true;
   switch (type.kind) {
     case "primitive":
@@ -25,9 +26,9 @@ export const buildDefinitions = (collections: Widget[], options: NetlifyTsOption
   const definitions: Definition[] = [];
   const collectionNames = new Map<string, string>();
 
-  function propertiesOf(value: WidgetType, parent: GeneratedName): Property[] {
+  function buildProperties(value: WidgetType, parent: GeneratedName): Property[] {
     if (value.kind !== "fields") throw new Error(`Expected an object for "${parent.value}".`);
-    return value.fields.filter(includeField).map((field) => buildProperty(field, parent));
+    return value.fields.filter(shouldIncludeField).map((field) => buildProperty(field, parent));
   }
 
   function buildVariants(parent: GeneratedName, { typeKey, variants }: TypedList): TypeNode {
@@ -41,7 +42,7 @@ export const buildDefinitions = (collections: Widget[], options: NetlifyTsOption
       return {
         kind: "interface",
         name: name.value,
-        properties: [discriminator, ...propertiesOf(variant.type, name)],
+        properties: [discriminator, ...buildProperties(variant.type, name)],
       };
     });
 
@@ -50,7 +51,7 @@ export const buildDefinitions = (collections: Widget[], options: NetlifyTsOption
     return { kind: "union", members: interfaces.map(({ name }) => ({ kind: "reference", name })) };
   }
 
-  function buildValue(value: Exclude<WidgetType, Widget>, name: GeneratedName): TypeNode {
+  function buildTypeNode(value: Exclude<WidgetType, Widget>, name: GeneratedName): TypeNode {
     switch (value.kind) {
       case "primitive":
         return { kind: "primitive", name: value.name };
@@ -58,7 +59,7 @@ export const buildDefinitions = (collections: Widget[], options: NetlifyTsOption
         definitions.push({
           kind: "interface",
           name: name.value,
-          properties: propertiesOf(value, name),
+          properties: buildProperties(value, name),
         });
         return { kind: "reference", name: name.value };
       case "relation":
@@ -80,7 +81,7 @@ export const buildDefinitions = (collections: Widget[], options: NetlifyTsOption
     }
   }
 
-  function unwrapList(widget: Widget, parent: GeneratedName) {
+  function resolveListDimensions(widget: Widget, parent: GeneratedName) {
     let item = widget;
     let name = nameOf(item, parent);
     let required = item.required;
@@ -90,6 +91,7 @@ export const buildDefinitions = (collections: Widget[], options: NetlifyTsOption
     while (isNestedWidget(item.type)) {
       item = item.type;
       name = nameOf(item, name);
+      // A single-field list has only one property to carry optionality.
       required &&= item.required;
       if (item.multiple) dimensions++;
     }
@@ -98,8 +100,8 @@ export const buildDefinitions = (collections: Widget[], options: NetlifyTsOption
   }
 
   function buildProperty(widget: Widget, parent: GeneratedName): Property {
-    const { value, name, required, dimensions } = unwrapList(widget, parent);
-    let type = buildValue(value, name);
+    const { value, name, required, dimensions } = resolveListDimensions(widget, parent);
+    let type = buildTypeNode(value, name);
     for (let i = 0; i < dimensions; i++) type = { kind: "array", item: type };
     return { name: widget.name, required, type };
   }
@@ -110,7 +112,7 @@ export const buildDefinitions = (collections: Widget[], options: NetlifyTsOption
     definitions.push({
       kind: "interface",
       name: name.value,
-      properties: propertiesOf(collection.type, name),
+      properties: buildProperties(collection.type, name),
     });
   }
 

@@ -12,7 +12,7 @@ interface RelationOptions {
   delimiter?: string;
 }
 
-const elementType = (type: TypeNode): TypeNode => {
+const getInnermostElementType = (type: TypeNode): TypeNode => {
   while (type.kind === "array") type = type.item;
   return type;
 };
@@ -37,12 +37,12 @@ export const resolveRelations = (
 ): ResolvedDefinition[] => {
   const interfaces = buildInterfaceIndex(definitions);
 
-  const interfaceOrAny = (name: string): TypeNode =>
+  const getInterfaceReferenceOrAny = (name: string): TypeNode =>
     interfaces.has(name) ? { kind: "reference", name } : { kind: "primitive", name: "any" };
 
   const resolveFieldPath = (collectionName: string, field: string): TypeNode => {
     let name = collectionName;
-    let value = interfaceOrAny(name);
+    let value = getInterfaceReferenceOrAny(name);
 
     for (const key of field.split(".")) {
       if (key === "*") {
@@ -51,18 +51,18 @@ export const resolveRelations = (
         continue;
       }
 
-      if (elementType(value).kind === "relation") return value;
+      if (getInnermostElementType(value).kind === "relation") return value;
 
       const property = interfaces.get(name)?.get(key);
       if (!property) {
         // Flattened paths can name an interface without an explicit property.
         name = `${name}${delimiter}${key}`;
-        value = interfaceOrAny(name);
+        value = getInterfaceReferenceOrAny(name);
         continue;
       }
 
       value = property;
-      const item = elementType(property);
+      const item = getInnermostElementType(property);
       name = item.kind === "reference" ? item.name : `${name}${delimiter}${key}`;
     }
     return value;

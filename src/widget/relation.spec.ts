@@ -153,6 +153,13 @@ describe("Structured relation resolution", () => {
     expect(resolveRelations([category, posts])[1]).toEqual(object("posts", { categoryId: number }));
   });
 
+  it("uses any for a missing collection and preserves the array", () => {
+    const posts = object("posts", { authors: array(relation("missing", "name")) });
+    expect(resolveRelations([posts])).toEqual([
+      object("posts", { authors: array({ kind: "primitive", name: "any" }) }),
+    ]);
+  });
+
   it("rejects missing field names", () => {
     expect(() => resolveRelations([object("posts", { author: relation("authors", "") })])).toThrow(
       "Invalid relation reference",

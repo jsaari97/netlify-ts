@@ -128,7 +128,7 @@ describe("Resolve widget type", () => {
     expect(resolveType({ name: "name", widget: "hidden" })).toEqual(primitive("any"));
   });
 
-  test("unknown widget", () => {
+  test("uses any for an unknown widget", () => {
     const field = { name: "name", widget: "custom" } as unknown as Field;
     expect(resolveType(field)).toEqual(primitive("any"));
   });

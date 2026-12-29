@@ -3,7 +3,7 @@ import type { Field } from "./types.js";
 import { loadConfig } from "./input.js";
 import { generateTypes } from "./generate.js";
 
-describe("Output testing", () => {
+describe("Type generation", () => {
   it("resolves punctuation in field names without interpreting select values as relations", () => {
     const types = generateTypes({
       collections: [
@@ -349,32 +349,8 @@ describe("Output testing", () => {
     expect(types).toContain('"is-new": boolean;');
   });
 
-  it("should parse kitchen sink correctly", () => {
-    const config = loadConfig("kitchen-sink.yml");
-
-    expect(generateTypes(config, { label: false })).toMatchSnapshot();
-  });
-
-  it("should parse kitchen sink with label option", () => {
-    const config = loadConfig("kitchen-sink.yml");
-
-    expect(generateTypes(config, { label: true })).toMatchSnapshot();
-  });
-
-  it("should support capitalization of type names", () => {
-    const config = loadConfig("kitchen-sink.yml");
-
-    expect(generateTypes(config, { capitalize: true })).toMatchSnapshot();
-  });
-
   it.each(["-", ".", " "])("rejects invalid type name delimiter %j", (delimiter) => {
     expect(() => generateTypes({ collections: [] }, { delimiter })).toThrow("Invalid delimiter");
-  });
-
-  it("should support custom delimiter for type names", () => {
-    const config = loadConfig("kitchen-sink.yml");
-
-    expect(generateTypes(config, { delimiter: "__" })).toMatchSnapshot();
   });
 
   it("should support a unicode delimiter for type names", () => {
@@ -423,12 +399,16 @@ describe("Output testing", () => {
     expect(types).toContain("export interface _classauthor {");
     expect(types).toContain("author: _classauthor;");
   });
+});
 
-  it("should support label, capitalization and delimiter at the same time", () => {
-    const config = loadConfig("kitchen-sink.yml");
-
-    expect(
-      generateTypes(config, { label: true, capitalize: true, delimiter: "" }),
-    ).toMatchSnapshot();
+describe("Kitchen sink configuration", () => {
+  it.each([
+    ["default names", { label: false }],
+    ["labels", { label: true }],
+    ["capitalized names", { capitalize: true }],
+    ["custom delimiter", { delimiter: "__" }],
+    ["capitalized labels without a delimiter", { label: true, capitalize: true, delimiter: "" }],
+  ])("generates types with %s", (_, options) => {
+    expect(generateTypes(loadConfig("kitchen-sink.yml"), options)).toMatchSnapshot();
   });
 });

@@ -110,6 +110,17 @@ After you generate the types again, update imports and type references if the na
 The first example keeps the field's leading underscore after the delimiter.
 The second example keeps the underscore prefix for a reserved collection name.
 
+# How type generation works
+
+The CLI and the JavaScript API use the same generation process.
+
+1. [Load the configuration](src/input.ts) from YAML or a JavaScript object. Check the collections array and the limits on size and depth. Reject circular references.
+2. [Normalize collections](src/collection.ts). Each folder collection or file entry becomes a root `Field`. Check the structure of nested fields.
+3. [Resolve widgets](src/widget/resolve.ts). Convert each CMS `Field` to a `Widget`. Its `WidgetType` describes the value. The widget also records whether the field is required and whether it accepts multiple values.
+4. [Build definitions](src/widget/transform.ts). Each `Definition` represents an interface or a type alias. A `TypeNode` describes a property or alias type. [Check for duplicate names](src/generate.ts).
+5. [Resolve relations](src/widget/relation.ts) after all definitions are available. This lets a field refer to a collection that comes later in the configuration. Each `ResolvedDefinition` contains no unresolved relations.
+6. [Render the definitions](src/render.ts) as TypeScript source text.
+
 # License
 
 MIT

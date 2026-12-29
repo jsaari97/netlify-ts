@@ -1,5 +1,5 @@
 import type { Definition } from "./types/definitions.js";
-import { pullCollection } from "./collection.js";
+import { normalizeCollection } from "./collection.js";
 import { DEFAULT_DELIMITER } from "./constants.js";
 import { hasExternalMediaLibrary } from "./media-library.js";
 import { render } from "./render.js";
@@ -24,7 +24,7 @@ export const generateTypes = (config: NetlifyCMSConfig, options: NetlifyTsOption
   validateDelimiter(delimiter);
 
   const widgets = config.collections
-    .flatMap(pullCollection)
+    .flatMap(normalizeCollection)
     .map(resolveWidget({ externalMediaLibrary: hasExternalMediaLibrary(config) }));
   const { definitions, collectionNames } = buildDefinitions(widgets, options);
   validateDefinitions(definitions);
