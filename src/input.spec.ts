@@ -70,4 +70,40 @@ collections:
     const t = () => loadConfig({ foo: "bar" } as unknown as NetlifyCMSConfig);
     expect(t).toThrow("Failed loading collections from config");
   });
+
+  it("rejects circular config objects", () => {
+    const field: Record<string, unknown> = { name: "nested", widget: "object" };
+    field.fields = [field];
+    const config = {
+      collections: [{ name: "posts", widget: "root", fields: [field] }],
+    } as unknown as NetlifyCMSConfig;
+
+    expect(() => loadConfig(config)).toThrow("circular references");
+  });
+
+  it("rejects YAML aliases that expand to too many nodes", () => {
+    let yaml = "defs0: &defs0\n  - { name: leaf, widget: string }\n";
+    for (let depth = 1; depth <= 12; depth++) {
+      yaml += `defs${depth}: &defs${depth}\n`;
+      for (let index = 0; index < 4; index++) {
+        yaml += `  - { name: f${depth}_${index}, widget: object, fields: *defs${depth - 1} }\n`;
+      }
+    }
+    yaml += "collections:\n  - name: posts\n    widget: root\n    fields: *defs12\n";
+    vi.spyOn(fs, "readFileSync").mockReturnValueOnce(yaml);
+
+    expect(() => loadConfig("config.yml")).toThrow("too many nodes");
+  });
+
+  it("rejects config objects nested too deeply", () => {
+    let field: Record<string, unknown> = { name: "value", widget: "string" };
+    for (let depth = 0; depth < 300; depth++) {
+      field = { name: `level${depth}`, widget: "object", fields: [field] };
+    }
+    const config = {
+      collections: [{ name: "posts", widget: "root", fields: [field] }],
+    } as unknown as NetlifyCMSConfig;
+
+    expect(() => loadConfig(config)).toThrow("nested too deeply");
+  });
 });
