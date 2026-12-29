@@ -14,7 +14,7 @@ export const formatType = (type: string): string => {
 export const appendExport = (type: string): string => `export ${type}`;
 
 export const outputFile = (outputPath: string, data: string): void => {
-  let fullPath = path.join(process.cwd(), outputPath);
+  let fullPath = path.resolve(outputPath);
 
   if (!path.extname(fullPath)) {
     fullPath = path.join(fullPath, OUTPUT_FILENAME);

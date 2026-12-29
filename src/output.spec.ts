@@ -38,6 +38,25 @@ describe(`Appending 'export'`, () => {
 });
 
 describe("File outputting", () => {
+  it("writes to the specified absolute file path", () => {
+    const file = path.resolve("generated", "types.ts");
+    outputFile(file, "dummy data");
+
+    expect(fs.writeFileSync).toHaveBeenCalledWith(file, "dummy data", "utf8");
+  });
+
+  it("uses the default filename in an absolute directory", () => {
+    const directory = path.resolve("generated");
+    outputFile(directory, "dummy data");
+
+    expect(fs.mkdirSync).toHaveBeenCalledWith(directory, { recursive: true });
+    expect(fs.writeFileSync).toHaveBeenCalledWith(
+      path.join(directory, OUTPUT_FILENAME),
+      "dummy data",
+      "utf8",
+    );
+  });
+
   it("should output file", () => {
     outputFile("./test.ts", "dummy data");
 
