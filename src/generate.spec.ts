@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import type { Field } from "./types.js";
 import { loadConfig } from "./input.js";
 import { generateTypes, hasExternalMediaLibrary } from "./generate.js";
 
@@ -33,6 +34,17 @@ describe("Output testing", () => {
         ],
       }),
     ).toThrow('Duplicate generated type name "posts_status_options"');
+  });
+
+  it.each([3, 4])("preserves %i levels of single-field lists", (depth) => {
+    let field: Field = { name: "value", widget: "string" };
+    for (let i = 0; i < depth; i++) {
+      field = { name: "items", widget: "list", field };
+    }
+    const types = generateTypes({
+      collections: [{ name: "posts", widget: "root", fields: [field] }],
+    });
+    expect(types).toContain(`items: string${"[]".repeat(depth)};`);
   });
 
   it.each([false, true])(

@@ -150,7 +150,7 @@ export const transformType =
               fieldKey +
               (optional ? "?" : "") +
               prop.slice(childKey.length).replace(/^\?/, "")
-            ).replace("[]", "[]".repeat(depth)),
+            ).replace(/(?:\[\])+;$/, "[]".repeat(depth) + ";"),
           ),
         ],
         [...types[1], ...child[1]],
