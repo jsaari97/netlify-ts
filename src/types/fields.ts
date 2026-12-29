@@ -89,8 +89,26 @@ export type Field =
   | RelationField
   | RootField;
 
-interface FilesField extends BaseField {
-  files?: RootField[];
+interface CollectionBase extends BaseField {
+  /** Normalization adds widget: "root". Accepted for backwards compatibility. */
+  widget?: "root";
 }
 
-export type Collection = FilesField & RootField;
+interface FileEntry extends BaseField {
+  /** Normalization adds widget: "root". */
+  widget?: "root";
+  fields: Field[];
+}
+
+interface FolderCollection extends CollectionBase {
+  fields: Field[];
+  files?: never;
+}
+
+interface FileCollection extends CollectionBase {
+  files: FileEntry[];
+  /** Files take precedence when both are provided, matching runtime behavior. */
+  fields?: Field[];
+}
+
+export type Collection = FolderCollection | FileCollection;
