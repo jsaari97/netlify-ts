@@ -11,6 +11,7 @@ import {
   writeFileSync,
   readFileSync,
   existsSync,
+  lstatSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -121,6 +122,21 @@ describe("ESM integration", () => {
       expect(result.stderr).toContain("overwrite the input file");
     },
   );
+
+  it("replaces an output symlink instead of overwriting its target", () => {
+    const workdir = createWorkdir();
+    const victim = path.join(workdir, "victim.txt");
+    const output = path.join(workdir, "types.ts");
+    writeFileSync(victim, "ORIGINAL");
+    symlinkSync(victim, output);
+
+    const result = runNode([runScript, configPath, "types.ts"], workdir);
+
+    expect(result.status, result.stderr).toBe(0);
+    expect(readFileSync(victim, "utf8")).toBe("ORIGINAL");
+    expect(lstatSync(output).isSymbolicLink()).toBe(false);
+    expect(readFileSync(output, "utf8")).toBe(createNetlifyTypes(configPath));
+  });
 
   it("reports a missing input file and exits with an error", () => {
     const workdir = createWorkdir();

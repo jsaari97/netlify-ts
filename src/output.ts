@@ -1,5 +1,6 @@
 import path from "node:path";
 import fs from "node:fs";
+import { randomUUID } from "node:crypto";
 import { OUTPUT_FILENAME } from "./constants.js";
 
 const isSameFile = (inputPath: string, outputPath: string): boolean => {
@@ -20,5 +21,18 @@ export const outputFile = (outputPath: string, data: string, inputPath?: string)
     throw new Error("Cannot overwrite the input file. Specify a different output path.");
   }
 
-  fs.writeFileSync(file, data, "utf8");
+  // Write beside the target and rename so an existing symlink is replaced
+  // instead of followed, and readers never observe a partial file.
+  const temporary = path.join(path.dirname(file), `.${path.basename(file)}.${randomUUID()}.tmp`);
+  try {
+    fs.writeFileSync(temporary, data, { encoding: "utf8", flag: "wx" });
+    fs.renameSync(temporary, file);
+  } catch (error) {
+    try {
+      fs.unlinkSync(temporary);
+    } catch {
+      // The temporary file may not have been created or may already be renamed.
+    }
+    throw error;
+  }
 };
