@@ -56,6 +56,19 @@ describe("Output testing", () => {
     expect(types).toContain("tags: string[];");
   });
 
+  it.each([undefined, "kind"])("rejects a field that duplicates typeKey %s", (typeKey) => {
+    const name = typeKey ?? "type";
+    const blocks: Field = {
+      name: "blocks",
+      widget: "list",
+      typeKey,
+      types: [{ name: "hero", widget: "object", fields: [{ name, widget: "string" }] }],
+    };
+    expect(() =>
+      generateTypes({ collections: [{ name: "posts", widget: "root", fields: [blocks] }] }),
+    ).toThrow(`Field "blocks.hero.${name}" conflicts with the list type key`);
+  });
+
   it.each(["class", "interface", "string", "default"])("prefixes reserved name %s", (name) => {
     const types = generateTypes({
       collections: [

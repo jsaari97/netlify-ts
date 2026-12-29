@@ -65,8 +65,15 @@ export const resolveType = (field: Field, options: ResolveOptions = {}): Widget[
       }
 
       if (field.types) {
-        const type = field.typeKey || "type";
-        return [[type, ...field.types.map(resolveWidget(options))]];
+        const typeKey = field.typeKey || "type";
+        for (const variant of field.types) {
+          if (variant.fields.some((child) => child.name === typeKey)) {
+            throw new Error(
+              `Field "${field.name}.${variant.name}.${typeKey}" conflicts with the list type key. Rename the field or change typeKey.`,
+            );
+          }
+        }
+        return [[typeKey, ...field.types.map(resolveWidget(options))]];
       }
 
       return "string";
