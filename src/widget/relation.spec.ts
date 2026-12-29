@@ -119,6 +119,25 @@ describe("resolveRelation", () => {
     );
   });
 
+  it("preserves array dimensions across chained relations", () => {
+    const input = [
+      "interface authors { name: string; }",
+      "interface posts { names: ~authors/name[]; }",
+      "interface index { names: ~posts/names; groups: ~posts/names[]; }",
+    ];
+
+    expect(input.map(resolveRelations()).at(-1)).toBe(
+      "interface index { names: string[]; groups: string[][]; }",
+    );
+  });
+
+  it("detects cycles through multiple-value relations", () => {
+    const input = ["interface posts { related: ~posts/related[]; }"];
+    expect(() => input.map(resolveRelations())).toThrow(
+      "Circular relation: posts/related -> posts/related",
+    );
+  });
+
   it("reports a field that refers to itself", () => {
     const input = ["interface posts { parent: ~posts/parent; }"];
 

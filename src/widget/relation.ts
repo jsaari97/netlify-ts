@@ -40,8 +40,9 @@ export const resolveRelations =
           const fieldType = targetCollection?.match(fieldRegex)?.[1];
           const relationType = fieldType ?? defaultValue;
 
-          if (relationType.match(/^~/)) {
-            return resolveType(relationType);
+          if (relationType.startsWith("~")) {
+            const reference = relationType.replace(/(?:\[\])+$/, "");
+            return resolveType(reference) + relationType.slice(reference.length);
           }
 
           if (fieldSlugs.length === 1) {
