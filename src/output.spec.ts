@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { appendExport, formatType, outputFile } from "./output.js";
+import { outputFile } from "./output.js";
 import path from "node:path";
 import fs from "node:fs";
 import { OUTPUT_FILENAME } from "./constants.js";
@@ -11,37 +11,6 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.restoreAllMocks();
-});
-
-describe("Type formatting", () => {
-  it("preserves punctuation and spaces inside select options", () => {
-    const type = 'type Choice = "one; two" | "{ value  }" | "say \\"yes; please\\"";';
-    expect(formatType(type)).toBe(type);
-  });
-
-  it("formats interfaces without splitting quoted keys or values", () => {
-    expect(formatType('interface A { "a; b": string; kind: "{ x; y  }"; }')).toBe(
-      'interface A {\n  "a; b": string;\n  kind: "{ x; y  }";\n}',
-    );
-  });
-
-  it("should format interfaces", () => {
-    expect(formatType("interface A { name: string; age: number; }")).toEqual(
-      "interface A {\n  name: string;\n  age: number;\n}",
-    );
-  });
-
-  it("should format type literals", () => {
-    expect(formatType(`type A = "one" | "two" | "three";`)).toEqual(
-      `type A = "one" | "two" | "three";`,
-    );
-  });
-});
-
-describe(`Appending 'export'`, () => {
-  it("should append keyword", () => {
-    expect(appendExport("interface MyInterface {}")).toEqual("export interface MyInterface {}");
-  });
 });
 
 describe("File outputting", () => {

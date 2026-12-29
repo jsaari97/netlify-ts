@@ -55,3 +55,62 @@ describe("TypeScript rendering", () => {
     ).toBe("/* eslint-disable */\nexport interface Empty {}\n\nexport type Id = number;\n");
   });
 });
+
+describe("TypeScript declarations", () => {
+  it("renders a multiline interface with a semicolon after each property", () => {
+    expect(
+      renderDefinition({
+        kind: "interface",
+        name: "Person",
+        properties: [
+          { name: "name", required: true, type: { kind: "primitive", name: "string" } },
+          { name: "age", required: true, type: { kind: "primitive", name: "number" } },
+        ],
+      }),
+    ).toBe("export interface Person {\n  name: string;\n  age: number;\n}");
+  });
+
+  it("distinguishes numeric and string literals", () => {
+    expect(
+      renderType({
+        kind: "union",
+        members: [
+          { kind: "literal", value: 1 },
+          { kind: "literal", value: "1" },
+        ],
+      }),
+    ).toBe('1 | "1"');
+  });
+
+  it("escapes quotes in property names", () => {
+    expect(
+      renderDefinition({
+        kind: "interface",
+        name: "Post",
+        properties: [
+          { name: 'say "hello"', required: true, type: { kind: "primitive", name: "boolean" } },
+        ],
+      }),
+    ).toBe('export interface Post {\n  "say \\"hello\\"": boolean;\n}');
+  });
+
+  it("renders optional reference arrays without extra parentheses", () => {
+    expect(
+      renderDefinition({
+        kind: "interface",
+        name: "Book",
+        properties: [
+          {
+            name: "authors",
+            required: false,
+            type: { kind: "array", item: { kind: "reference", name: "Author" } },
+          },
+        ],
+      }),
+    ).toBe("export interface Book {\n  authors?: Author[];\n}");
+  });
+
+  it("keeps the existing empty file output", () => {
+    expect(render([])).toBe("/* eslint-disable */\n\n");
+  });
+});
