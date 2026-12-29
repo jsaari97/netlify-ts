@@ -1,14 +1,11 @@
-import { DEFAULT_DELIMITER, DEFAULT_LABEL } from "./constants.js";
-import { getWidgetName } from "./widget/transform.js";
 import { pullCollection } from "./collection.js";
-import { appendExport, formatType } from "./output.js";
-import { resolveRelations, resolveWidget, transformType } from "./widget.js";
+import { DEFAULT_DELIMITER } from "./constants.js";
+import { render } from "./render.js";
 import type { NetlifyCMSConfig, NetlifyTsOptions } from "./types.js";
+import { buildDefinitions, resolveRelations, resolveWidget } from "./widget.js";
 
 export const generateTypes = (config: NetlifyCMSConfig, options: NetlifyTsOptions = {}): string => {
-  const externalMediaLibrary = hasExternalMediaLibrary(config);
-
-  const { label = DEFAULT_LABEL, capitalize = false, delimiter = DEFAULT_DELIMITER } = options;
+  const delimiter = options.delimiter ?? DEFAULT_DELIMITER;
   if (/[^$\p{ID_Continue}\u200C\u200D]/u.test(delimiter)) {
     throw new Error(
       "Invalid delimiter. Use characters permitted in TypeScript identifiers or an empty string.",
@@ -17,16 +14,10 @@ export const generateTypes = (config: NetlifyCMSConfig, options: NetlifyTsOption
 
   const widgets = config.collections
     .flatMap(pullCollection)
-    .map(resolveWidget({ externalMediaLibrary }));
-  const collectionNames = new Map(
-    widgets.map((widget) => [widget.name, getWidgetName(widget, label, capitalize, delimiter)]),
-  );
-
-  const declarations = widgets.reduce(transformType(options), [[], []]).flat();
+    .map(resolveWidget({ externalMediaLibrary: hasExternalMediaLibrary(config) }));
+  const { definitions, collectionNames } = buildDefinitions(widgets, options);
   const names = new Set<string>();
-  for (const declaration of declarations) {
-    const name = /^(?:interface|type) (\S+)/.exec(declaration)?.[1];
-    if (!name) continue;
+  for (const { name } of definitions) {
     if (names.has(name)) {
       throw new Error(
         `Duplicate generated type name "${name}". Rename a collection or field, or change the naming options.`,
@@ -35,12 +26,7 @@ export const generateTypes = (config: NetlifyCMSConfig, options: NetlifyTsOption
     names.add(name);
   }
 
-  return resolveRelations(declarations, { collectionNames, delimiter })
-    .map(formatType)
-    .map(appendExport)
-    .join("\n\n")
-    .replace(/^/, "/* eslint-disable */\n")
-    .concat("\n");
+  return render(resolveRelations(definitions, { collectionNames, delimiter }));
 };
 
 export const hasExternalMediaLibrary = (config: NetlifyCMSConfig): boolean =>

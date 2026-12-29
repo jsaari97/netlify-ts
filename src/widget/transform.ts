@@ -1,5 +1,6 @@
 import { DEFAULT_DELIMITER, DEFAULT_LABEL } from "../constants.js";
-import type { Widget } from "../types.js";
+import type { Definition, InterfaceDefinition, Property, TypeNode } from "../types/definitions.js";
+import type { Widget, NetlifyTsOptions } from "../types.js";
 
 // Module keywords and built-in types cannot be used as interface names.
 const reservedNames = new Set(
@@ -42,105 +43,98 @@ export const toCapitalized = (str: string) =>
 export const toDelimiter = (str: string, delimiter: string) =>
   str.replace(/[^a-z\d]+/gi, () => delimiter);
 
-export const propertyKey = (name: string): string =>
-  /^[a-zA-Z_$][\w$]*$/.test(name) ? name : JSON.stringify(name);
-
-export const wrapEnum = (item: number | string): string =>
-  typeof item === "number" ? String(item) : JSON.stringify(item);
-
-export interface TransformState {
-  prefix?: string;
-  label?: boolean;
-  capitalize?: boolean;
-  delimiter?: string;
-}
-
-type TypeArray = [properties: string[], declarations: string[]];
-
 const isSelect = (value: Widget["type"]): value is (string | number)[] =>
   Array.isArray(value) && (typeof value[0] === "string" || typeof value[0] === "number");
 
 const isTypedList = (value: Widget["type"]): value is [[string, ...Widget[]]] =>
   Array.isArray(value) && Array.isArray(value[0]);
 
-const interfaceDeclaration = (name: string, fields: string[]) => {
-  const body = fields.length ? ` ${fields.join(" ")} ` : "";
-  return `interface ${name} {${body}}`;
-};
+const isObject = (value: Widget["type"]): value is Widget[] =>
+  Array.isArray(value) && !isSelect(value) && !isTypedList(value);
 
-export const transformType = ({
-  prefix = "",
-  label = DEFAULT_LABEL,
-  capitalize = false,
-  delimiter = DEFAULT_DELIMITER,
-}: TransformState = {}) => {
+export const buildDefinitions = (collections: Widget[], options: NetlifyTsOptions = {}) => {
+  const { label = DEFAULT_LABEL, capitalize = false, delimiter = DEFAULT_DELIMITER } = options;
+  const definitions: Definition[] = [];
+  const collectionNames = new Map<string, string>();
+
   const nameOf = (widget: Widget, parent: string) => {
     const name = getWidgetName(widget, label, capitalize, delimiter);
     return parent ? getName(`${parent}_${name}`, capitalize, delimiter) : name;
   };
 
-  const fieldsOf = (fields: Widget[], parent: string): TypeArray =>
-    fields.reduce(transformType({ prefix: parent, label, capitalize, delimiter }), [[], []]);
+  function propertiesOf(widget: Widget, name: string): Property[] {
+    if (!isObject(widget.type)) throw new Error(`Expected an object for "${widget.name}".`);
+    return widget.type
+      .filter((field) => field.name !== "body" || Array.isArray(field.type))
+      .map((field) => buildProperty(field, name));
+  }
 
-  const renderVariants = (parent: string, [key, ...variants]: [string, ...Widget[]]) => {
-    const names: string[] = [];
-    const nested: string[] = [];
-    const interfaces: string[] = [];
-
-    for (const variant of variants) {
+  function buildVariants(parent: string, [key, ...variants]: [string, ...Widget[]]): TypeNode {
+    const interfaces = variants.map((variant): InterfaceDefinition => {
       const name = nameOf(variant, parent);
-      if (!Array.isArray(variant.type) || isSelect(variant.type) || isTypedList(variant.type)) {
-        throw new Error(`List variant "${variant.name}" must be an object.`);
-      }
-      const [fields, declarations] = fieldsOf(variant.type, name);
-      const discriminator = `${propertyKey(key)}: ${wrapEnum(variant.name)};`;
-      names.push(name);
-      nested.push(...declarations);
-      interfaces.push(interfaceDeclaration(name, [discriminator, ...fields]));
+      const discriminator: Property = {
+        name: key,
+        required: true,
+        type: { kind: "literal", value: variant.name },
+      };
+      return {
+        kind: "interface",
+        name,
+        properties: [discriminator, ...propertiesOf(variant, name)],
+      };
+    });
+
+    // Emit nested definitions before the variant interfaces, in configuration order.
+    definitions.push(...interfaces);
+    return { kind: "union", members: interfaces.map(({ name }) => ({ kind: "reference", name })) };
+  }
+
+  function buildValue(item: Widget, name: string): TypeNode {
+    const value = item.type;
+    if (typeof value === "string") return { kind: "primitive", name: value };
+    if ("kind" in value) return value;
+    if (isTypedList(value)) return buildVariants(name, value[0]);
+    if (isSelect(value)) {
+      const alias = getName(`${name}_options`, capitalize, delimiter);
+      definitions.push({
+        kind: "alias",
+        name: alias,
+        type: {
+          kind: "union",
+          members: value.map((option) => ({ kind: "literal", value: option })),
+        },
+      });
+      return { kind: "reference", name: alias };
     }
 
-    return { type: `(${names.join(" | ")})`, declarations: [...nested, ...interfaces] };
-  };
+    definitions.push({ kind: "interface", name, properties: propertiesOf(item, name) });
+    return { kind: "reference", name };
+  }
 
-  return ([properties, declarations]: TypeArray, widget: Widget): TypeArray => {
-    if (widget.name === "body" && !Array.isArray(widget.type)) return [properties, declarations];
-
-    // A single-field list keeps the outer key and adds one dimension per list.
+  function buildProperty(widget: Widget, parent: string): Property {
     let item = widget;
-    let name = nameOf(item, prefix);
+    let name = nameOf(item, parent);
     let required = item.required;
-    let suffix = item.multiple ? "[]" : "";
-    while (typeof item.type === "object" && !Array.isArray(item.type)) {
+    let dimensions = Number(item.multiple);
+
+    // A single-field list uses the outer property name and the innermost item type.
+    while (typeof item.type === "object" && "type" in item.type) {
       item = item.type;
       name = nameOf(item, name);
       required &&= item.required;
-      if (item.multiple) suffix += "[]";
+      if (item.multiple) dimensions++;
     }
 
-    const property = (type: string, nested: string[] = []): TypeArray => {
-      const key = propertyKey(widget.name) + (required ? "" : "?");
-      return [
-        [...properties, `${key}: ${type}${suffix};`],
-        [...declarations, ...nested],
-      ];
-    };
+    let type = buildValue(item, name);
+    for (let i = 0; i < dimensions; i++) type = { kind: "array", item: type };
+    return { name: widget.name, required, type };
+  }
 
-    const value = item.type;
-    if (typeof value === "string") return property(value);
+  for (const collection of collections) {
+    const name = nameOf(collection, "");
+    collectionNames.set(collection.name, name);
+    definitions.push({ kind: "interface", name, properties: propertiesOf(collection, name) });
+  }
 
-    if (isSelect(value)) {
-      const alias = getName(`${name}_options`, capitalize, delimiter);
-      const options = value.map(wrapEnum).join(" | ");
-      return property(alias, [`type ${alias} = ${options};`]);
-    }
-
-    if (isTypedList(value)) {
-      const variants = renderVariants(name, value[0]);
-      return property(variants.type, variants.declarations);
-    }
-
-    const [fields, nested] = fieldsOf(value, name);
-    const interfaces = [...nested, interfaceDeclaration(name, fields)];
-    return prefix ? property(name, interfaces) : [properties, [...declarations, ...interfaces]];
-  };
+  return { definitions, collectionNames };
 };

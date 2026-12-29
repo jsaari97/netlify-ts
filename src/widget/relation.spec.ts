@@ -1,182 +1,138 @@
 import { describe, expect, it } from "vitest";
+import type { InterfaceDefinition, TypeNode, Relation } from "../types/definitions.js";
 import { resolveRelations } from "./relation.js";
 
-describe("resolveRelation", () => {
-  const types = [
-    'type authors_status_options = "active" | "inactive";',
-    "interface publisher { name: string; }",
-    "interface authors_location { city: string; zip: number; }",
-    "interface authors { name: string; location: authors_location; publisher: ~publisher/name; status: authors_status_options; }",
+const relation = (collection: string, field: string): Relation => ({
+  kind: "relation",
+  collection,
+  field,
+});
+const array = (item: TypeNode): TypeNode => ({ kind: "array", item });
+const ref = (name: string): TypeNode => ({ kind: "reference", name });
+const object = (name: string, fields: Record<string, TypeNode>): InterfaceDefinition => ({
+  kind: "interface",
+  name,
+  properties: Object.entries(fields).map(([name, type]) => ({ name, required: true, type })),
+});
+const text = { kind: "primitive", name: "string" } as const;
+const number = { kind: "primitive", name: "number" } as const;
+
+describe("Structured relation resolution", () => {
+  const authors = object("authors", {
+    name: text,
+    location: ref("Address"),
+    status: ref("Status"),
+    publisher: relation("publishers", "name"),
+    images: array(ref("Image")),
+    "a; b": number,
+  });
+  const targets = [
+    authors,
+    object("Address", { zip: number }),
+    object("Image", { url: text }),
+    object("publishers", { name: text }),
   ];
 
-  it("preserves tildes in select options, including text that looks like a relation", () => {
-    const options = 'type choices = "~" | "~authors/name" | "about \\"~10\\"";';
-    expect(resolveRelations([...types, options]).at(-1)).toBe(options);
-  });
-
-  it("resolves relations beside quoted keys and literal values", () => {
-    const input = 'interface posts { "~key": "~authors/name"; author: ~authors/name; }';
-    expect(resolveRelations([...types, input]).at(-1)).toBe(
-      'interface posts { "~key": "~authors/name"; author: string; }',
+  it.each([
+    ["name", text],
+    ["location.zip", number],
+    ["*", ref("authors")],
+    ["location.*", ref("Address")],
+    ["publisher", text],
+    ["status", ref("Status")],
+    ["images.*.url", text],
+    ["images.*", ref("Image")],
+    ["{{slug}}", text],
+    ["a; b", number],
+    ["unknown", { kind: "primitive", name: "any" }],
+  ] as const)("resolves %s by field name", (field, expected) => {
+    const source = object("posts", { author: relation("authors", field) });
+    expect(resolveRelations([source, ...targets])[0]).toEqual(
+      object("posts", { author: expected }),
     );
   });
 
-  it("should resolve simple relations", () => {
-    const input = [...types, "interface posts { title: string; author?: ~authors/name; }"];
+  it("preserves literal values, optional flags and keys that look like references", () => {
+    const source = object("posts", {
+      "~key": { kind: "literal", value: "~authors/name" },
+      author: relation("authors", "name"),
+    });
+    source.properties[1].required = false;
+    const original = structuredClone(source);
+    expect(resolveRelations([source, authors])[0]).toEqual({
+      ...source,
+      properties: [source.properties[0], { name: "author", required: false, type: text }],
+    });
+    expect(source).toEqual(original);
+  });
 
-    expect(resolveRelations(input)[input.length - 1]).toEqual(
-      "interface posts { title: string; author?: string; }",
+  it("uses mapped collection names and follows explicit references across delimiters", () => {
+    const source = object("posts", { city: relation("writers", "address.city") });
+    const result = resolveRelations(
+      [
+        source,
+        object("Writer", { address: ref("Writer__Address") }),
+        object("Writer__Address", { city: text }),
+      ],
+      {
+        collectionNames: new Map([["writers", "Writer"]]),
+        delimiter: "__",
+      },
+    );
+    expect(result[0]).toEqual(object("posts", { city: text }));
+  });
+
+  it("handles list relations and chained arrays independently", () => {
+    const names = relation("posts", "names");
+    const input = object("posts", {
+      names: array(relation("authors", "name")),
+      other: names,
+      groups: array(names),
+      urls: array(relation("authors", "images.*.url")),
+    });
+    expect(resolveRelations([input, ...targets])[0]).toEqual(
+      object("posts", {
+        names: array(text),
+        other: array(text),
+        groups: array(array(text)),
+        urls: array(text),
+      }),
     );
   });
 
-  it("should resolve nested relations", () => {
-    const input = [
-      ...types,
-      "interface posts { title: string; author_zip: ~authors/location.zip; }",
-    ];
-
-    expect(resolveRelations(input)[input.length - 1]).toEqual(
-      "interface posts { title: string; author_zip: number; }",
-    );
+  it.each([false, true])("rejects self references (multiple: %s)", (multiple) => {
+    const self = relation("posts", "parent");
+    expect(() =>
+      resolveRelations([object("posts", { parent: multiple ? array(self) : self })]),
+    ).toThrow("Circular relation: posts/parent -> posts/parent");
   });
 
-  it("should resolve object relations", () => {
-    const input = [...types, "interface posts { title: string; author: ~authors/*; }"];
-
-    expect(resolveRelations(input)[input.length - 1]).toEqual(
-      "interface posts { title: string; author: authors; }",
-    );
-  });
-
-  it("should resolve nested object relations", () => {
-    const input = [
-      ...types,
-      "interface posts { title: string; author_location: ~authors/location.*; }",
-    ];
-
-    expect(resolveRelations(input)[input.length - 1]).toEqual(
-      "interface posts { title: string; author_location: authors_location; }",
-    );
-  });
-
-  it("should resolve nested relations", () => {
-    const input = [...types, "interface posts { title: string; publisher: ~authors/publisher; }"];
-
-    expect(resolveRelations(input)[input.length - 1]).toEqual(
-      "interface posts { title: string; publisher: string; }",
-    );
-  });
-
-  it("should resolve literal relations", () => {
-    const input = [...types, "interface posts { title: string; author_status: ~authors/status; }"];
-
-    expect(resolveRelations(input)[input.length - 1]).toEqual(
-      "interface posts { title: string; author_status: authors_status_options; }",
-    );
-  });
-
-  it("should resolve list relations", () => {
-    const input = [
-      ...types,
-      "interface posts_image { url: string; }",
-      "interface posts { title: string; post_image: ~posts/image.*.url; }",
-    ];
-
-    expect(resolveRelations(input)[input.length - 1]).toEqual(
-      "interface posts { title: string; post_image: string; }",
-    );
-  });
-
-  it("should resolve list array relations", () => {
-    const input = [
-      ...types,
-      "interface posts_image { url: string; }",
-      "interface posts { title: string; post_images: ~posts/image.*.url[]; }",
-    ];
-
-    expect(resolveRelations(input)[input.length - 1]).toEqual(
-      "interface posts { title: string; post_images: string[]; }",
-    );
-  });
-
-  it("should resolve template relations", () => {
-    const input = [...types, "interface posts { title: string; author: ~authors/{{slug}}; }"];
-
-    expect(resolveRelations(input)[input.length - 1]).toEqual(
-      "interface posts { title: string; author: string; }",
-    );
-  });
-
-  it("should support custom delimiter", () => {
-    const input = [
-      "interface authors__location { city: string; }",
-      "interface authors { location: authors__location; }",
-      "interface posts { author__location: ~authors/location.*; }",
-    ];
-
-    expect(resolveRelations(input, { delimiter: "__" })[input.length - 1]).toEqual(
-      "interface posts { author__location: authors__location; }",
-    );
-  });
-
-  it("preserves array dimensions across chained relations", () => {
-    const input = [
-      "interface authors { name: string; }",
-      "interface posts { names: ~authors/name[]; }",
-      "interface index { names: ~posts/names; groups: ~posts/names[]; }",
-    ];
-
-    expect(resolveRelations(input).at(-1)).toBe(
-      "interface index { names: string[]; groups: string[][]; }",
-    );
-  });
-
-  it("detects cycles through multiple-value relations", () => {
-    const input = ["interface posts { related: ~posts/related[]; }"];
-    expect(() => resolveRelations(input)).toThrow(
-      "Circular relation: posts/related -> posts/related",
-    );
-  });
-
-  it("reports a field that refers to itself", () => {
-    const input = ["interface posts { parent: ~posts/parent; }"];
-
-    expect(() => resolveRelations(input)).toThrow(
-      "Circular relation: posts/parent -> posts/parent",
-    );
-  });
-
-  it("reports the path of a cycle across collections", () => {
-    const input = [
-      "interface posts { author: ~authors/post; }",
-      "interface authors { post: ~posts/author; }",
-    ];
-
-    expect(() => resolveRelations(input)).toThrow(
+  it("reports the complete path of a cycle across collections", () => {
+    const posts = object("posts", { author: relation("authors", "post") });
+    const writers = object("authors", { post: relation("posts", "author") });
+    expect(() => resolveRelations([posts, writers])).toThrow(
       "Circular relation: authors/post -> posts/author -> authors/post",
     );
   });
 
-  it("allows separate fields to refer to the same field in their collection", () => {
-    const input = ["interface posts { id: number; parent: ~posts/id; related: ~posts/id[]; }"];
-
-    expect(resolveRelations(input)).toEqual([
-      "interface posts { id: number; parent: number; related: number[]; }",
-    ]);
+  it("allows independent references within a collection", () => {
+    const id = relation("posts", "id");
+    const posts = object("posts", { id: number, parent: id, related: array(id) });
+    expect(resolveRelations([posts])[0]).toEqual(
+      object("posts", { id: number, parent: number, related: array(number) }),
+    );
   });
 
   it("resolves deep paths without recursive calls", () => {
     const path = "parent.".repeat(10000) + "id";
-    const input = [
-      "interface category { parent: category; id: number; }",
-      `interface posts { categoryId: ~category/${path}; }`,
-    ];
-    expect(resolveRelations(input).at(-1)).toBe("interface posts { categoryId: number; }");
+    const category = object("category", { parent: ref("category"), id: number });
+    const posts = object("posts", { categoryId: relation("category", path) });
+    expect(resolveRelations([category, posts])[1]).toEqual(object("posts", { categoryId: number }));
   });
 
-  it("should throw for malformed relation references", () => {
-    const input = [...types, "interface posts { title: string; author: ~authors; }"];
-
-    expect(() => resolveRelations(input)).toThrow("Invalid relation reference");
+  it("rejects missing field names", () => {
+    expect(() => resolveRelations([object("posts", { author: relation("authors", "") })])).toThrow(
+      "Invalid relation reference",
+    );
   });
 });

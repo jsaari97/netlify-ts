@@ -1,693 +1,244 @@
 import { describe, expect, it } from "vitest";
-import type { Widget } from "../types.js";
-import {
-  transformType,
-  wrapEnum,
-  TransformState,
-  toCapitalized,
-  toCamelCase,
-  toDelimiter,
-} from "./transform.js";
+import type { Widget, NetlifyTsOptions } from "../types.js";
+import type { TypeNode, Reference } from "../types/definitions.js";
+import { buildDefinitions, toCapitalized, toCamelCase, toDelimiter } from "./transform.js";
+
+const widget = (name: string, type: Widget["type"], options: Partial<Widget> = {}): Widget => ({
+  name,
+  type,
+  required: true,
+  multiple: false,
+  ...options,
+});
+const list = (name: string, type: Widget["type"]) => widget(name, type, { multiple: true });
+const reference = (name: string): Reference => ({ kind: "reference", name });
+const array = (item: TypeNode): TypeNode => ({ kind: "array", item });
+const literal = (value: string | number): TypeNode => ({ kind: "literal", value });
+const property = (name: string, type: TypeNode, required = true) => ({ name, type, required });
+const text = { kind: "primitive", name: "string" } as const;
+const bool = { kind: "primitive", name: "boolean" } as const;
+
+const build = (fields: Widget[], options: NetlifyTsOptions = {}) =>
+  buildDefinitions([widget("parent", fields)], options).definitions;
 
 describe("Widget transformation", () => {
-  const parse = (widget: Widget, state?: TransformState) => transformType(state)([[], []], widget);
-
-  describe("top-level", () => {
-    it("should not extract top-level types", () => {
-      expect(
-        parse({
-          name: "top",
-          required: true,
-          multiple: false,
-          type: [{ name: "name", type: "string", required: true, multiple: false }],
-        }),
-      ).toEqual([[], [`interface top { name: string; }`]]);
-    });
+  it("uses the generated root name for collection lookup", () => {
+    const { definitions, collectionNames } = buildDefinitions(
+      [widget("posts", [widget("title", "string")], { singularLabel: "Post" })],
+      { label: true },
+    );
+    expect(collectionNames.get("posts")).toBe("Post");
+    expect(definitions).toEqual([
+      { kind: "interface", name: "Post", properties: [property("title", text)] },
+    ]);
   });
 
-  describe("string", () => {
-    it("should parse correctly", () => {
-      expect(parse({ name: "name", type: "string", required: true, multiple: false })).toEqual([
-        ["name: string;"],
-        [],
-      ]);
-    });
-
-    it("should support arrays", () => {
-      expect(parse({ name: "names", type: "string", required: true, multiple: true })).toEqual([
-        ["names: string[];"],
-        [],
-      ]);
-    });
-  });
-
-  describe("boolean", () => {
-    it("should parse correctly", () => {
-      expect(parse({ name: "name", type: "boolean", required: true, multiple: false })).toEqual([
-        ["name: boolean;"],
-        [],
-      ]);
-    });
-  });
-
-  describe("object", () => {
-    it("should parse correctly", () => {
-      expect(
-        parse(
-          {
-            name: "profile",
-            required: true,
-            multiple: false,
-            type: [
-              { name: "name", type: "string", required: true, multiple: false },
-              { name: "active", type: "boolean", required: true, multiple: false },
-            ],
-          },
-          { prefix: "parent" },
-        ),
-      ).toEqual([
-        ["profile: parent_profile;"],
-        [`interface parent_profile { name: string; active: boolean; }`],
-      ]);
-    });
-  });
-
-  describe("code", () => {
-    it("should object type to object", () => {
-      expect(
-        parse(
-          {
-            name: "snippet",
-            required: true,
-            multiple: false,
-            type: [
-              { name: "code", type: "string", required: true, multiple: false },
-              { name: "lang", type: "string", required: true, multiple: false },
-            ],
-          },
-          { prefix: "parent" },
-        ),
-      ).toEqual([
-        ["snippet: parent_snippet;"],
-        ["interface parent_snippet { code: string; lang: string; }"],
-      ]);
-    });
-  });
-
-  describe("list", () => {
-    it("should parse array objects", () => {
-      expect(
-        parse(
-          {
-            name: "list",
-            required: true,
-            multiple: true,
-            type: [
-              { name: "name", type: "string", required: true, multiple: false },
-              { name: "active", type: "boolean", required: true, multiple: false },
-            ],
-          },
-          { prefix: "parent" },
-        ),
-      ).toEqual([
-        ["list: parent_list[];"],
-        ["interface parent_list { name: string; active: boolean; }"],
-      ]);
-    });
-
-    it("should parse simple single field list", () => {
-      expect(
-        parse(
-          {
-            name: "list",
-            required: true,
-            multiple: true,
-            type: "boolean",
-          },
-          { prefix: "parent" },
-        ),
-      ).toEqual([["list: boolean[];"], []]);
-    });
-
-    it("should parse simple single field list as optional", () => {
-      expect(
-        parse(
-          {
-            name: "list",
-            required: true,
-            multiple: true,
-            type: { name: "item", required: false, multiple: false, type: "boolean" },
-          },
-          { prefix: "parent" },
-        ),
-      ).toEqual([["list?: boolean[];"], []]);
-    });
-
-    it("should parse object single field list", () => {
-      expect(
-        parse(
-          {
-            name: "list",
-            required: true,
-            multiple: true,
-            type: {
-              name: "item",
-              required: true,
-              multiple: false,
-              type: [{ name: "prop", required: true, multiple: false, type: "boolean" }],
-            },
-          },
-          { prefix: "parent" },
-        ),
-      ).toEqual([["list: parent_list_item[];"], ["interface parent_list_item { prop: boolean; }"]]);
-    });
-
-    it("should parse default list", () => {
-      expect(
-        parse(
-          {
-            name: "name",
-            required: true,
-            multiple: true,
-            type: "string",
-          },
-          { prefix: "parent" },
-        ),
-      ).toEqual([["name: string[];"], []]);
-    });
-  });
-
-  describe("nested lists", () => {
-    it("should parse nested single field list", () => {
-      expect(
-        parse(
-          {
-            name: "list",
-            required: true,
-            multiple: true,
-            type: {
-              name: "nested",
-              required: true,
-              multiple: true,
-              type: "boolean",
-            },
-          },
-          { prefix: "parent" },
-        ),
-      ).toEqual([["list: boolean[][];"], []]);
-    });
-
-    it.each([
-      [undefined, "parent_child_grandchild_item"],
-      ["", "parentchildgrandchilditem"],
-      ["__", "parent__child__grandchild__item"],
-    ])("uses delimiter %j in nested single-field lists", (delimiter, name) => {
-      expect(
-        parse(
-          {
-            name: "child",
-            required: true,
-            multiple: true,
-            type: {
-              name: "grandchild",
-              required: true,
-              multiple: true,
-              type: {
-                name: "item",
-                required: true,
-                multiple: false,
-                type: [
-                  {
-                    name: "prop",
-                    required: true,
-                    multiple: false,
-                    type: "string",
-                  },
-                ],
-              },
-            },
-          },
-          { prefix: "parent", delimiter },
-        ),
-      ).toEqual([[`child: ${name}[][];`], [`interface ${name} { prop: string; }`]]);
-    });
-
-    it("should parse mixed nested single field object list (field > fields)", () => {
-      expect(
-        parse(
-          {
-            name: "child",
-            required: true,
-            multiple: true,
-            type: {
-              name: "grandchild",
-              required: true,
-              multiple: true,
-              type: [
-                { name: "title", required: true, multiple: false, type: "string" },
-                {
-                  name: "item",
-                  required: true,
-                  multiple: false,
-                  type: [
-                    {
-                      name: "prop",
-                      required: true,
-                      multiple: false,
-                      type: "string",
-                    },
-                  ],
-                },
-              ],
-            },
-          },
-          { prefix: "parent" },
-        ),
-      ).toEqual([
-        ["child: parent_child_grandchild[][];"],
-        [
-          "interface parent_child_grandchild_item { prop: string; }",
-          "interface parent_child_grandchild { title: string; item: parent_child_grandchild_item; }",
-        ],
-      ]);
-    });
-
-    it("should parse mixed nested single field object list (fields > field)", () => {
-      expect(
-        parse(
-          {
-            name: "child",
-            required: true,
-            multiple: true,
-            type: [
-              { name: "title", required: true, multiple: false, type: "string" },
-              {
-                name: "items",
-                required: true,
-                multiple: true,
-                type: {
-                  name: "row",
-                  required: false,
-                  multiple: true,
-                  type: [{ name: "label", required: true, multiple: false, type: "string" }],
-                },
-              },
-            ],
-          },
-          { prefix: "parent" },
-        ),
-      ).toEqual([
-        ["child: parent_child[];"],
-        [
-          "interface parent_child_items_row { label: string; }",
-          "interface parent_child { title: string; items?: parent_child_items_row[][]; }",
-        ],
-      ]);
-    });
-
-    describe("relations", () => {
-      it("should passthrough relations", () => {
-        expect(
-          parse({ name: "name", type: "~posts/some.path", required: false, multiple: true }),
-        ).toEqual([["name?: ~posts/some.path[];"], []]);
-      });
-    });
-  });
-
-  describe("typed lists", () => {
-    it("should parse typed lists", () => {
-      expect(
-        parse(
-          {
-            name: "list",
-            required: true,
-            multiple: true,
-            type: [
-              [
-                "__typename",
-                {
-                  name: "type_one",
-                  required: true,
-                  multiple: false,
-                  type: [
-                    {
-                      name: "key",
-                      type: "string",
-                      required: true,
-                      multiple: false,
-                    },
-                  ],
-                },
-                {
-                  name: "two",
-                  required: true,
-                  multiple: false,
-                  type: [{ name: "id", type: "number", required: true, multiple: false }],
-                },
-              ],
-            ],
-          },
-          { prefix: "parent" },
-        ),
-      ).toEqual([
-        ["list: (parent_list_type_one | parent_list_two)[];"],
-        [
-          `interface parent_list_type_one { __typename: "type_one"; key: string; }`,
-          `interface parent_list_two { __typename: "two"; id: number; }`,
-        ],
-      ]);
-    });
-
-    it("should parse typed lists with objects", () => {
-      expect(
-        parse(
-          {
-            name: "list",
-            required: true,
-            multiple: true,
-            type: [
-              [
-                "type",
-                {
-                  name: "one",
-                  required: true,
-                  multiple: false,
-                  type: [
-                    {
-                      name: "key",
-                      required: true,
-                      multiple: false,
-                      type: [
-                        {
-                          name: "deep",
-                          required: true,
-                          multiple: false,
-                          type: "string",
-                        },
-                      ],
-                    },
-                  ],
-                },
-                {
-                  name: "two",
-                  required: true,
-                  multiple: false,
-                  type: [{ name: "id", type: [1, 2, 3], required: true, multiple: false }],
-                },
-              ],
-            ],
-          },
-          { prefix: "parent" },
-        ),
-      ).toEqual([
-        ["list: (parent_list_one | parent_list_two)[];"],
-        [
-          `interface parent_list_one_key { deep: string; }`,
-          `type parent_list_two_id_options = 1 | 2 | 3;`,
-          `interface parent_list_one { type: "one"; key: parent_list_one_key; }`,
-          `interface parent_list_two { type: "two"; id: parent_list_two_id_options; }`,
-        ],
-      ]);
-    });
-  });
-
-  describe("select", () => {
-    it("should parse select options", () => {
-      expect(
-        parse({
-          name: "name",
-          required: true,
-          multiple: false,
-          type: ["one", "two", "three"],
-        }),
-      ).toEqual([["name: name_options;"], [`type name_options = "one" | "two" | "three";`]]);
-    });
-
-    it("should parse numeric select options", () => {
-      expect(
-        parse({
-          name: "name",
-          required: true,
-          multiple: false,
-          type: [1, 2, 3],
-        }),
-      ).toEqual([["name: name_options;"], [`type name_options = 1 | 2 | 3;`]]);
-    });
-
-    it("should namespace type", () => {
-      expect(
-        parse(
-          {
-            name: "name",
-            required: true,
-            multiple: false,
-            type: ["one", "two", "three"],
-          },
-          { prefix: "parent" },
-        ),
-      ).toEqual([
-        ["name: parent_name_options;"],
-        [`type parent_name_options = "one" | "two" | "three";`],
-      ]);
-    });
-  });
-
-  describe("any", () => {
-    it("should resolve any to any", () => {
-      expect(
-        parse(
-          {
-            name: "name",
-            type: "any",
-            required: true,
-            multiple: false,
-          },
-          { prefix: "parent" },
-        ),
-      ).toEqual([["name: any;"], []]);
-    });
-
-    it("should resolve 'any' array", () => {
-      expect(
-        parse(
-          {
-            name: "name",
-            type: "any",
-            required: true,
-            multiple: true,
-          },
-          { prefix: "parent" },
-        ),
-      ).toEqual([["name: any[];"], []]);
-    });
-  });
-
-  describe("body", () => {
-    it('should omit fields with name "body"', () => {
-      expect(parse({ name: "body", type: "string", required: true, multiple: false })).toEqual([
-        [],
-        [],
-      ]);
-    });
-  });
-
-  describe("'label' option", () => {
-    it("should use singularLabel", () => {
-      expect(
-        parse(
-          {
-            name: "users",
-            required: true,
-            multiple: true,
-            singularLabel: "User",
-            type: [
-              { name: "name", type: "string", required: true, multiple: false },
-              { name: "active", type: "boolean", required: true, multiple: false },
-            ],
-          },
-          { prefix: "parent", label: true },
-        ),
-      ).toEqual([
-        ["users: parent_User[];"],
-        ["interface parent_User { name: string; active: boolean; }"],
-      ]);
-    });
-
-    it("should use label as fallback", () => {
-      expect(
-        parse(
-          {
-            name: "users",
-            required: true,
-            multiple: true,
-            label: "Users",
-            type: [
-              { name: "name", type: "string", required: true, multiple: false },
-              { name: "active", type: "boolean", required: true, multiple: false },
-            ],
-          },
-          { prefix: "parent", label: true },
-        ),
-      ).toEqual([
-        ["users: parent_Users[];"],
-        ["interface parent_Users { name: string; active: boolean; }"],
-      ]);
-    });
-
-    it("should use name if no label found", () => {
-      expect(
-        parse(
-          {
-            name: "users",
-            required: true,
-            multiple: true,
-            type: [
-              { name: "name", type: "string", required: true, multiple: false },
-              { name: "active", type: "boolean", required: true, multiple: false },
-            ],
-          },
-          { prefix: "parent", label: true },
-        ),
-      ).toEqual([
-        ["users: parent_users[];"],
-        ["interface parent_users { name: string; active: boolean; }"],
-      ]);
-    });
-  });
-
-  describe("'capitalize' option", () => {
-    it("should capitalize names", () => {
-      expect(
-        parse(
-          {
-            name: "users",
-            required: true,
-            multiple: true,
-            singularLabel: "User",
-            type: [
-              { name: "name", type: "string", required: true, multiple: false },
-              { name: "active", type: "boolean", required: true, multiple: false },
-            ],
-          },
-          { prefix: "parent", capitalize: true },
-        ),
-      ).toEqual([
-        ["users: Parent_Users[];"],
-        ["interface Parent_Users { name: string; active: boolean; }"],
-      ]);
-    });
-
-    it("should work together with label option", () => {
-      expect(
-        parse(
-          {
-            name: "users",
-            required: true,
-            multiple: true,
-            singularLabel: "user",
-            type: [
-              { name: "name", type: "string", required: true, multiple: false },
-              { name: "active", type: "boolean", required: true, multiple: false },
-            ],
-          },
-          { prefix: "parent", capitalize: true, label: true },
-        ),
-      ).toEqual([
-        ["users: Parent_User[];"],
-        ["interface Parent_User { name: string; active: boolean; }"],
-      ]);
-    });
-  });
-
-  describe("'delimiter' option", () => {
-    it("should customize the name delimiter", () => {
-      expect(
-        parse(
-          {
-            name: "users",
-            required: true,
-            multiple: true,
-            singularLabel: "User",
-            type: [
-              { name: "name", type: "string", required: true, multiple: false },
-              { name: "active", type: "boolean", required: true, multiple: false },
-            ],
-          },
-          { prefix: "parent", delimiter: "__" },
-        ),
-      ).toEqual([
-        ["users: parent__users[];"],
-        ["interface parent__users { name: string; active: boolean; }"],
-      ]);
-    });
-  });
-
-  it("should parse typed lists with labels", () => {
-    expect(
-      parse(
+  it.each(["string", "boolean", "number", "any"] as const)(
+    "keeps %s fields and their arrays",
+    (name) => {
+      const type = { kind: "primitive", name } as const;
+      expect(build([widget("value", name), list("items", name)])).toEqual([
         {
-          name: "list",
-          label: "my_list",
-          required: true,
-          multiple: true,
-          type: [
-            [
-              "__typename",
-              {
-                name: "type_one",
-                label: "type one",
-                required: true,
-                multiple: false,
-                type: [
-                  {
-                    name: "key",
-                    singularLabel: "my key",
-                    type: "string",
-                    required: true,
-                    multiple: false,
-                  },
-                ],
-              },
-              {
-                name: "two",
-                label: "type_two",
-                required: true,
-                multiple: false,
-                type: [
-                  {
-                    name: "id",
-                    singularLabel: "my_id",
-                    type: "number",
-                    required: true,
-                    multiple: false,
-                  },
-                ],
-              },
-            ],
-          ],
+          kind: "interface",
+          name: "parent",
+          properties: [property("value", type), property("items", array(type))],
         },
-        { prefix: "parent", label: true },
-      ),
-    ).toEqual([
-      ["list: (parent_myList_typeOne | parent_myList_typeTwo)[];"],
-      [
-        `interface parent_myList_typeOne { __typename: "type_one"; key: string; }`,
-        `interface parent_myList_typeTwo { __typename: "two"; id: number; }`,
-      ],
+      ]);
+    },
+  );
+
+  it("omits the body field", () => {
+    expect(build([widget("body", "string")])).toEqual([
+      { kind: "interface", name: "parent", properties: [] },
+    ]);
+  });
+
+  it("keeps an optional array relation unresolved until all collections are available", () => {
+    const relation = { kind: "relation", collection: "posts", field: "some.path" } as const;
+    const field = widget("items", relation, { required: false, multiple: true });
+    expect(build([field])).toEqual([
+      {
+        kind: "interface",
+        name: "parent",
+        properties: [property("items", array(relation), false)],
+      },
+    ]);
+  });
+
+  it.each(["profile", "snippet"])("emits the %s interface before its parent", (name) => {
+    expect(build([widget(name, [widget("name", "string"), widget("active", "boolean")])])).toEqual([
+      {
+        kind: "interface",
+        name: `parent_${name}`,
+        properties: [property("name", text), property("active", bool)],
+      },
+      {
+        kind: "interface",
+        name: "parent",
+        properties: [property(name, reference(`parent_${name}`))],
+      },
+    ]);
+  });
+
+  it.each([true, false])(
+    "tracks required flags in single-field lists (required: %s)",
+    (required) => {
+      expect(build([list("flags", widget("value", "boolean", { required }))])).toEqual([
+        {
+          kind: "interface",
+          name: "parent",
+          properties: [property("flags", array(bool), required)],
+        },
+      ]);
+    },
+  );
+
+  it("preserves nested primitive list levels", () => {
+    expect(build([list("flags", list("item", "boolean"))])).toEqual([
+      { kind: "interface", name: "parent", properties: [property("flags", array(array(bool)))] },
+    ]);
+  });
+
+  it.each([
+    [undefined, "parent_child_grandchild_item"],
+    ["", "parentchildgrandchilditem"],
+    ["__", "parent__child__grandchild__item"],
+  ])("passes delimiter %j through nested single-field lists", (delimiter, name) => {
+    const item = widget("item", [widget("prop", "string")]);
+    expect(build([list("child", list("grandchild", item))], { delimiter })).toEqual([
+      { kind: "interface", name, properties: [property("prop", text)] },
+      {
+        kind: "interface",
+        name: "parent",
+        properties: [property("child", array(array(reference(name))))],
+      },
+    ]);
+  });
+
+  it("keeps the names and optionality of nested lists of objects", () => {
+    const row = widget("row", [widget("label", "string")], { multiple: true, required: false });
+    const child = list("child", [widget("title", "string"), list("items", row)]);
+    expect(build([child])).toEqual([
+      { kind: "interface", name: "parent_child_items_row", properties: [property("label", text)] },
+      {
+        kind: "interface",
+        name: "parent_child",
+        properties: [
+          property("title", text),
+          property("items", array(array(reference("parent_child_items_row"))), false),
+        ],
+      },
+      {
+        kind: "interface",
+        name: "parent",
+        properties: [property("child", array(reference("parent_child")))],
+      },
+    ]);
+  });
+
+  it("builds a single-field list of objects with nested fields", () => {
+    const item = widget("item", [widget("prop", "boolean")]);
+    const child = list("child", list("grandchild", [item]));
+    expect(build([child])).toEqual([
+      {
+        kind: "interface",
+        name: "parent_child_grandchild_item",
+        properties: [property("prop", bool)],
+      },
+      {
+        kind: "interface",
+        name: "parent_child_grandchild",
+        properties: [property("item", reference("parent_child_grandchild_item"))],
+      },
+      {
+        kind: "interface",
+        name: "parent",
+        properties: [property("child", array(array(reference("parent_child_grandchild"))))],
+      },
+    ]);
+  });
+
+  it.each([
+    ["one", "two"],
+    [1, 2],
+    ["one", 2],
+  ])("preserves select literals %s and %s", (a, b) => {
+    expect(build([widget("name", [a, b])])).toEqual([
+      {
+        kind: "alias",
+        name: "parent_name_options",
+        type: { kind: "union", members: [literal(a), literal(b)] },
+      },
+      {
+        kind: "interface",
+        name: "parent",
+        properties: [property("name", reference("parent_name_options"))],
+      },
+    ]);
+  });
+
+  it.each([
+    [{ label: true }, { singularLabel: "User", label: "Users" }, "parent_User"],
+    [{ label: true }, { label: "Users" }, "parent_Users"],
+    [{ label: true }, {}, "parent_users"],
+    [{ capitalize: true }, {}, "Parent_Users"],
+    [{ capitalize: true, label: true }, { singularLabel: "User" }, "Parent_User"],
+    [{ delimiter: "__" }, {}, "parent__users"],
+  ] as const)("applies naming options %j and labels %j", (options, labels, name) => {
+    const users = widget("users", [widget("name", "string")], { multiple: true, ...labels });
+    expect(build([users], options)).toEqual([
+      { kind: "interface", name, properties: [property("name", text)] },
+      {
+        kind: "interface",
+        name: "capitalize" in options && options.capitalize ? "Parent" : "parent",
+        properties: [property("users", array(reference(name)))],
+      },
+    ]);
+  });
+
+  it.each([false, true])("keeps variant names as discriminators with label=%s", (label) => {
+    const one = widget("one", [widget("nested", [widget("title", "string")])], {
+      label: "type one",
+    });
+    const two = widget("two", [widget("id", [1, 2])], { label: "type two" });
+    const first = label ? "parent_list_typeOne" : "parent_list_one";
+    const second = label ? "parent_list_typeTwo" : "parent_list_two";
+    expect(build([list("list", [["__typename", one, two]])], { label })).toEqual([
+      { kind: "interface", name: first + "_nested", properties: [property("title", text)] },
+      {
+        kind: "alias",
+        name: second + "_id_options",
+        type: { kind: "union", members: [literal(1), literal(2)] },
+      },
+      {
+        kind: "interface",
+        name: first,
+        properties: [
+          property("__typename", literal("one")),
+          property("nested", reference(first + "_nested")),
+        ],
+      },
+      {
+        kind: "interface",
+        name: second,
+        properties: [
+          property("__typename", literal("two")),
+          property("id", reference(second + "_id_options")),
+        ],
+      },
+      {
+        kind: "interface",
+        name: "parent",
+        properties: [
+          property(
+            "list",
+            array({ kind: "union", members: [reference(first), reference(second)] }),
+          ),
+        ],
+      },
     ]);
   });
 });
-
-describe("Enum wrapping", () => {
-  it("should parse strings", () => {
-    expect(wrapEnum("string")).toEqual(`"string"`);
-  });
-
-  it("should parse numbers", () => {
-    expect(wrapEnum(1)).toEqual(`1`);
-  });
-});
-
 describe("toCamelCase", () => {
   it("should camelCase words separated by any non-alphanumeric characters", () => {
     const str = "this is  a_string.with!non-alphanumeric#delimiters";

@@ -1,4 +1,12 @@
-type WidgetType = string | Widget | Widget[] | (string | number)[] | [[string, ...Widget[]]];
+import type { PrimitiveName, Relation } from "./definitions.js";
+
+type WidgetType =
+  | PrimitiveName
+  | Relation
+  | Widget
+  | Widget[]
+  | (string | number)[]
+  | [[string, ...Widget[]]];
 
 export interface Widget {
   name: string;

@@ -78,7 +78,7 @@ export const resolveType = (field: Field, options: ResolveOptions = {}): Widget[
     case "root":
       return field.fields?.map(resolveWidget(options));
     case "relation":
-      return `~${field.collection}/${field.value_field}`;
+      return { kind: "relation", collection: field.collection, field: field.value_field };
     case "hidden":
     default:
       return "any";

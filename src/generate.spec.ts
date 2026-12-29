@@ -4,6 +4,55 @@ import { loadConfig } from "./input.js";
 import { generateTypes, hasExternalMediaLibrary } from "./generate.js";
 
 describe("Output testing", () => {
+  it("resolves punctuation in field names without interpreting select values as relations", () => {
+    const types = generateTypes({
+      collections: [
+        {
+          name: "posts",
+          widget: "root",
+          fields: [
+            { name: "id; key", widget: "number" },
+            { name: "related", widget: "relation", collection: "posts", value_field: "id; key" },
+            { name: "choices", widget: "select", options: ["~posts/id", "a; b", "{ x }"] },
+          ],
+        },
+      ],
+    });
+    expect(types).toContain('"id; key": number;');
+    expect(types).toContain("related: number;");
+    expect(types).toContain('export type posts_choices_options = "~posts/id" | "a; b" | "{ x }";');
+  });
+
+  it("preserves array dimensions when one relation refers to another", () => {
+    const types = generateTypes({
+      collections: [
+        {
+          name: "posts",
+          widget: "root",
+          fields: [
+            { name: "title", widget: "string" },
+            {
+              name: "titles",
+              widget: "relation",
+              collection: "posts",
+              value_field: "title",
+              multiple: true,
+            },
+            {
+              name: "groups",
+              widget: "relation",
+              collection: "posts",
+              value_field: "titles",
+              multiple: true,
+            },
+          ],
+        },
+      ],
+    });
+    expect(types).toContain("titles: string[];");
+    expect(types).toContain("groups: string[][];");
+  });
+
   it("rejects duplicate type names after field name formatting", () => {
     const fields = ["a-b", "a_b"].map((name) => ({
       name,

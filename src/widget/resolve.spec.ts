@@ -127,7 +127,7 @@ describe("Resolve widget type", () => {
         collection: "collection",
         value_field: "name.first",
       }),
-    ).toEqual("~collection/name.first");
+    ).toEqual({ kind: "relation", collection: "collection", field: "name.first" });
   });
 
   test("map", () => {
