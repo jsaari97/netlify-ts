@@ -3,6 +3,28 @@ import { loadConfig } from "./input.js";
 import { generateTypes, hasExternalMediaLibrary } from "./generate.js";
 
 describe("Output testing", () => {
+  it("escapes quotes, backslashes and line breaks in select options", () => {
+    const types = generateTypes({
+      collections: [
+        {
+          name: "posts",
+          widget: "root",
+          fields: [
+            {
+              name: "caption",
+              widget: "select",
+              options: ['Say "hello"', "a\\b", "two\nlines"],
+            },
+          ],
+        },
+      ],
+    });
+
+    expect(types).toContain(
+      'export type posts_caption_options = "Say \\"hello\\"" | "a\\\\b" | "two\\nlines";',
+    );
+  });
+
   it("preserves hyphenated field names and resolves relations to them", () => {
     const types = generateTypes({
       collections: [

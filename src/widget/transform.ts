@@ -32,7 +32,7 @@ export const propertyKey = (name: string): string =>
   /^[a-zA-Z_$][\w$]*$/.test(name) ? name : JSON.stringify(name);
 
 export const wrapEnum = (item: number | string): string =>
-  typeof item === "number" ? `${item}` : `"${item}"`;
+  typeof item === "number" ? String(item) : JSON.stringify(item);
 
 export const nestedDepth = (widget: Widget): { depth: number; optional: boolean } => {
   let depth = 0;
