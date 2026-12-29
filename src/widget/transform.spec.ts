@@ -1,11 +1,8 @@
 import { describe, expect, it } from "vitest";
 import type { Widget } from "../types.js";
 import {
-  nestedDepth,
   transformType,
   wrapEnum,
-  pullType,
-  sortTypes,
   TransformState,
   toCapitalized,
   toCamelCase,
@@ -139,7 +136,7 @@ describe("Widget transformation", () => {
             name: "list",
             required: true,
             multiple: true,
-            type: "boolean?",
+            type: { name: "item", required: false, multiple: false, type: "boolean" },
           },
           { prefix: "parent" },
         ),
@@ -681,24 +678,6 @@ describe("Widget transformation", () => {
   });
 });
 
-describe("Nested list depth", () => {
-  it("should return correct depth", () => {
-    expect(
-      nestedDepth({
-        name: "list",
-        required: true,
-        multiple: true,
-        type: {
-          name: "nested",
-          required: true,
-          multiple: true,
-          type: "boolean",
-        },
-      }),
-    ).toEqual({ depth: 2, optional: false });
-  });
-});
-
 describe("Enum wrapping", () => {
   it("should parse strings", () => {
     expect(wrapEnum("string")).toEqual(`"string"`);
@@ -706,31 +685,6 @@ describe("Enum wrapping", () => {
 
   it("should parse numbers", () => {
     expect(wrapEnum(1)).toEqual(`1`);
-  });
-});
-
-describe("Type sorting", () => {
-  it("should sort matching matching types to end of list", () => {
-    const pattern = /(typed_object_1|typed_object_2)\s{/;
-    const types = [
-      "type typed_object_1_options = 1 | 2;",
-      "interface typed_object_1 { opts: typed_object_1_options; }",
-      "interface typed_object_2_child { id: number; }",
-      "interface typed_object_2 { child: typed_object_2_child; }",
-    ];
-
-    expect(types.sort(sortTypes(pattern))).toEqual([
-      "type typed_object_1_options = 1 | 2;",
-      "interface typed_object_2_child { id: number; }",
-      "interface typed_object_1 { opts: typed_object_1_options; }",
-      "interface typed_object_2 { child: typed_object_2_child; }",
-    ]);
-  });
-});
-
-describe("Pull typename", () => {
-  it("should pull type name", () => {
-    expect(pullType("one: parent_list_one;")).toEqual("parent_list_one");
   });
 });
 

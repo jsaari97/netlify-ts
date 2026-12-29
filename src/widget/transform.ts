@@ -48,60 +48,6 @@ export const propertyKey = (name: string): string =>
 export const wrapEnum = (item: number | string): string =>
   typeof item === "number" ? String(item) : JSON.stringify(item);
 
-export const nestedDepth = (widget: Widget): { depth: number; optional: boolean } => {
-  let depth = 0;
-  let optional = false;
-
-  const walker = (w: Widget): void => {
-    depth++;
-
-    if (!w.required) {
-      optional = true;
-    }
-
-    if (typeof w.type === "object" && !Array.isArray(w.type) && w.type.multiple) {
-      walker(w.type);
-    }
-  };
-
-  walker(widget);
-
-  return { depth, optional };
-};
-
-export const pullType = (type: string): string => {
-  const match = type.match(/:\s(.*);$/);
-
-  if (match) {
-    return match[1];
-  }
-
-  return type;
-};
-
-export const sortTypes =
-  (pattern: RegExp) =>
-  (a: string, b: string): number => {
-    const A = pattern.test(a);
-    const B = pattern.test(b);
-
-    return A && B ? 0 : A ? 1 : B ? -1 : 0;
-  };
-
-export const zip =
-  <T>(a: T[]) =>
-  (b: T[]): [T, T][] =>
-    a.map((k, i) => [k, b[i]]);
-
-export const insertTypeKey =
-  (key: string) =>
-  ([value, type]: [string, string]): string =>
-    type.replace("{", `{ ${propertyKey(key)}: ${value};`);
-
-type TypeArray = [string[], string[]];
-
-const empty: TypeArray = [[], []];
-
 export interface TransformState {
   prefix?: string;
   label?: boolean;
@@ -109,124 +55,92 @@ export interface TransformState {
   delimiter?: string;
 }
 
-export const transformType =
-  ({
-    prefix = "",
-    label = DEFAULT_LABEL,
-    capitalize = false,
-    delimiter = DEFAULT_DELIMITER,
-  }: TransformState = {}) =>
-  (types: TypeArray, widget: Widget): TypeArray => {
-    const fieldKey = propertyKey(widget.name);
-    const required = !widget.required ? "?" : "";
-    const multiple = widget.multiple ? "[]" : "";
+type TypeArray = [properties: string[], declarations: string[]];
 
-    const widgetName = getWidgetName(widget, label, capitalize, delimiter);
+const isSelect = (value: Widget["type"]): value is (string | number)[] =>
+  Array.isArray(value) && (typeof value[0] === "string" || typeof value[0] === "number");
 
-    const name = getName(prefix ? `${prefix}_${widgetName}` : widgetName, capitalize, delimiter);
+const isTypedList = (value: Widget["type"]): value is [[string, ...Widget[]]] =>
+  Array.isArray(value) && Array.isArray(value[0]);
 
-    if (!Array.isArray(widget.type)) {
-      // if widget name is `body`
-      if (widget.name === "body") {
-        return types;
-      }
+const interfaceDeclaration = (name: string, fields: string[]) => {
+  const body = fields.length ? ` ${fields.join(" ")} ` : "";
+  return `interface ${name} {${body}}`;
+};
 
-      // if widget is a primitive
-      if (typeof widget.type === "string") {
-        const optional = widget.type.includes("?") ? "?" : "";
-
-        const key = `${fieldKey}${required || optional}`;
-        const value = `${optional ? widget.type.replace("?", "") : widget.type}${multiple}`;
-
-        return [[...types[0], `${key}: ${value};`], types[1]];
-      }
-
-      // single field list logic
-
-      const child = transformType({ prefix: name, label, capitalize, delimiter })(empty, {
-        ...widget.type,
-        multiple: widget.multiple,
-        required: widget.required,
-      });
-
-      // check if nested and how deep
-      const { depth, optional } = nestedDepth(widget);
-
-      const childKey = propertyKey(widget.type.name);
-
-      return [
-        [
-          ...types[0],
-          ...child[0].map((prop) =>
-            (
-              fieldKey +
-              (optional ? "?" : "") +
-              prop.slice(childKey.length).replace(/^\?/, "")
-            ).replace(/(?:\[\])+;$/, "[]".repeat(depth) + ";"),
-          ),
-        ],
-        [...types[1], ...child[1]],
-      ];
-    } else {
-      const iterator = widget.type;
-
-      // check if enum list
-      if (typeof iterator[0] === "string" || typeof iterator[0] === "number") {
-        const enumName = getName(`${name}_options`, capitalize, delimiter);
-        return [
-          [...types[0], `${fieldKey}${required}: ${enumName}${multiple};`],
-          [
-            ...types[1],
-            `type ${enumName} = ${(iterator as (string | number)[]).map(wrapEnum).join(" | ")};`,
-          ],
-        ];
-      }
-
-      // typed list
-      if (Array.isArray(iterator[0])) {
-        const [typeKey, ...objects] = iterator[0];
-        const [names, interfaces] = (objects as Widget[]).reduce(
-          transformType({ prefix: name, label, capitalize, delimiter }),
-          empty,
-        );
-
-        const pattern = new RegExp(
-          `(${(objects as Widget[])
-            .map((w) =>
-              getName(
-                `${name}_${getWidgetName(w, label, capitalize, delimiter)}`,
-                capitalize,
-                delimiter,
-              ),
-            )
-            .map((typeName) => typeName.replaceAll("$", () => "\\$"))
-            .join("|")}) {`,
-        );
-
-        // sort typed lists last and splice rest
-        const rest = interfaces
-          .sort(sortTypes(pattern))
-          .splice(0, interfaces.length - names.length);
-
-        const typeNames = (objects as Widget[]).map((w) => w.name);
-        const typeValues = zip(typeNames.map(wrapEnum));
-
-        return [
-          [...types[0], `${fieldKey}${required}: (${names.map(pullType).join(" | ")})[];`],
-          [...types[1], ...rest, ...typeValues(interfaces).map(insertTypeKey(typeKey))],
-        ];
-      }
-
-      const interfaceName = prefix ? name : widgetName;
-      const [fields, interfaces] = (iterator as Widget[]).reduce(
-        transformType({ prefix: interfaceName, label, capitalize, delimiter }),
-        empty,
-      );
-      const body = fields.length ? ` ${fields.join(" ")} ` : "";
-      const declaration = `interface ${interfaceName} {${body}}`;
-      const properties = prefix
-        ? [...types[0], `${fieldKey}${required}: ${name}${multiple};`]
-        : types[0];
-      return [properties, [...types[1], ...interfaces, declaration]];
-    }
+export const transformType = ({
+  prefix = "",
+  label = DEFAULT_LABEL,
+  capitalize = false,
+  delimiter = DEFAULT_DELIMITER,
+}: TransformState = {}) => {
+  const nameOf = (widget: Widget, parent: string) => {
+    const name = getWidgetName(widget, label, capitalize, delimiter);
+    return parent ? getName(`${parent}_${name}`, capitalize, delimiter) : name;
   };
+
+  const fieldsOf = (fields: Widget[], parent: string): TypeArray =>
+    fields.reduce(transformType({ prefix: parent, label, capitalize, delimiter }), [[], []]);
+
+  const renderVariants = (parent: string, [key, ...variants]: [string, ...Widget[]]) => {
+    const names: string[] = [];
+    const nested: string[] = [];
+    const interfaces: string[] = [];
+
+    for (const variant of variants) {
+      const name = nameOf(variant, parent);
+      if (!Array.isArray(variant.type) || isSelect(variant.type) || isTypedList(variant.type)) {
+        throw new Error(`List variant "${variant.name}" must be an object.`);
+      }
+      const [fields, declarations] = fieldsOf(variant.type, name);
+      const discriminator = `${propertyKey(key)}: ${wrapEnum(variant.name)};`;
+      names.push(name);
+      nested.push(...declarations);
+      interfaces.push(interfaceDeclaration(name, [discriminator, ...fields]));
+    }
+
+    return { type: `(${names.join(" | ")})`, declarations: [...nested, ...interfaces] };
+  };
+
+  return ([properties, declarations]: TypeArray, widget: Widget): TypeArray => {
+    if (widget.name === "body" && !Array.isArray(widget.type)) return [properties, declarations];
+
+    // A single-field list keeps the outer key and adds one dimension per list.
+    let item = widget;
+    let name = nameOf(item, prefix);
+    let required = item.required;
+    let suffix = item.multiple ? "[]" : "";
+    while (typeof item.type === "object" && !Array.isArray(item.type)) {
+      item = item.type;
+      name = nameOf(item, name);
+      required &&= item.required;
+      if (item.multiple) suffix += "[]";
+    }
+
+    const property = (type: string, nested: string[] = []): TypeArray => {
+      const key = propertyKey(widget.name) + (required ? "" : "?");
+      return [
+        [...properties, `${key}: ${type}${suffix};`],
+        [...declarations, ...nested],
+      ];
+    };
+
+    const value = item.type;
+    if (typeof value === "string") return property(value);
+
+    if (isSelect(value)) {
+      const alias = getName(`${name}_options`, capitalize, delimiter);
+      const options = value.map(wrapEnum).join(" | ");
+      return property(alias, [`type ${alias} = ${options};`]);
+    }
+
+    if (isTypedList(value)) {
+      const variants = renderVariants(name, value[0]);
+      return property(variants.type, variants.declarations);
+    }
+
+    const [fields, nested] = fieldsOf(value, name);
+    const interfaces = [...nested, interfaceDeclaration(name, fields)];
+    return prefix ? property(name, interfaces) : [properties, [...declarations, ...interfaces]];
+  };
+};

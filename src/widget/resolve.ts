@@ -51,13 +51,7 @@ export const resolveType = (field: Field, options: ResolveOptions = {}): Widget[
       ];
     case "list":
       if (field.field) {
-        const child = resolveWidget(options)(field.field);
-
-        if (typeof child.type === "string" && field.field.required === false) {
-          child.type += "?";
-        }
-
-        return typeof child.type === "string" && field.field.widget !== "list" ? child.type : child;
+        return resolveWidget(options)(field.field);
       }
 
       if (field.fields?.length) {

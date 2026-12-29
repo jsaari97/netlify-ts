@@ -1,11 +1,4 @@
-type WidgetType =
-  | string
-  | Widget
-  | string[]
-  | number[]
-  | Widget[]
-  | (string | number)[]
-  | [[string, ...WidgetType[]]];
+type WidgetType = string | Widget | Widget[] | (string | number)[] | [[string, ...Widget[]]];
 
 export interface Widget {
   name: string;

@@ -168,14 +168,14 @@ describe("Resolve widget type", () => {
       ).toEqual("string");
     });
 
-    it("should return primitive if field is set", () => {
+    it("keeps the primitive child of a single-field list", () => {
       expect(
         resolveType({
           name: "name",
           widget: "list",
           field: { name: "child", widget: "boolean" },
         }),
-      ).toEqual("boolean");
+      ).toMatchObject({ name: "child", type: "boolean", required: true });
     });
 
     it("should be optional if primitive field is", () => {
@@ -185,7 +185,7 @@ describe("Resolve widget type", () => {
           widget: "list",
           field: { name: "child", widget: "boolean", required: false },
         }),
-      ).toEqual("boolean?");
+      ).toMatchObject({ name: "child", type: "boolean", required: false });
     });
 
     it("should return object if field is of type object", () => {
@@ -229,7 +229,7 @@ describe("Resolve widget type", () => {
           name: "grandchild",
           required: true,
           multiple: true,
-          type: "string",
+          type: { name: "prop", required: true, multiple: false, type: "string" },
         },
       });
     });

@@ -76,6 +76,60 @@ describe("Output testing", () => {
     expect(types).toContain("items: posts_items_details[];");
   });
 
+  it("keeps optional primitive lists optional without changing the item type", () => {
+    const types = generateTypes({
+      collections: [
+        {
+          name: "posts",
+          widget: "root",
+          fields: [
+            {
+              name: "flags",
+              widget: "list",
+              field: { name: "flag", widget: "boolean", required: false },
+            },
+          ],
+        },
+      ],
+    });
+    expect(types).toContain("flags?: boolean[];");
+  });
+
+  it("preserves punctuation in a relation field path", () => {
+    const types = generateTypes({
+      collections: [
+        {
+          name: "posts",
+          widget: "root",
+          fields: [
+            { name: "ready?", widget: "boolean" },
+            { name: "related", widget: "relation", collection: "posts", value_field: "ready?" },
+          ],
+        },
+      ],
+    });
+    expect(types).toContain("related: boolean;");
+  });
+
+  it("generates a discriminator for a typed list variant with no other fields", () => {
+    const types = generateTypes({
+      collections: [
+        {
+          name: "posts",
+          widget: "root",
+          fields: [
+            {
+              name: "blocks",
+              widget: "list",
+              types: [{ name: "divider", widget: "object", fields: [] }],
+            },
+          ],
+        },
+      ],
+    });
+    expect(types).toContain('export interface posts_blocks_divider {\n  type: "divider";\n}');
+  });
+
   it.each([undefined, "kind"])("rejects a field that duplicates typeKey %s", (typeKey) => {
     const name = typeKey ?? "type";
     const blocks: Field = {
