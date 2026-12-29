@@ -129,7 +129,7 @@ export const transformType =
 
       // single field list logic
 
-      const child = transformType({ prefix: name, label, capitalize })(empty, {
+      const child = transformType({ prefix: name, label, capitalize, delimiter })(empty, {
         ...widget.type,
         multiple: widget.multiple,
         required: widget.required,

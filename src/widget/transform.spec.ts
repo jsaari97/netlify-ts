@@ -200,7 +200,11 @@ describe("Widget transformation", () => {
       ).toEqual([["list: boolean[][];"], []]);
     });
 
-    it("should parse nested single field object list", () => {
+    it.each([
+      [undefined, "parent_child_grandchild_item"],
+      ["", "parentchildgrandchilditem"],
+      ["__", "parent__child__grandchild__item"],
+    ])("uses delimiter %j in nested single-field lists", (delimiter, name) => {
       expect(
         parse(
           {
@@ -226,12 +230,9 @@ describe("Widget transformation", () => {
               },
             },
           },
-          { prefix: "parent" },
+          { prefix: "parent", delimiter },
         ),
-      ).toEqual([
-        ["child: parent_child_grandchild_item[][];"],
-        ["interface parent_child_grandchild_item { prop: string; }"],
-      ]);
+      ).toEqual([[`child: ${name}[][];`], [`interface ${name} { prop: string; }`]]);
     });
 
     it("should parse mixed nested single field object list (field > fields)", () => {
