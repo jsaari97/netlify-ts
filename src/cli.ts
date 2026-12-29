@@ -68,7 +68,7 @@ export const run = async (): Promise<void> => {
 
     spinner.succeed().start("Saving file");
 
-    outputFile(output, types);
+    outputFile(output, types, input);
 
     spinner.succeed();
   } catch (error: unknown) {

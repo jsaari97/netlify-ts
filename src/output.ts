@@ -15,7 +15,7 @@ export const formatType = (type: string): string => {
 
 export const appendExport = (type: string): string => `export ${type}`;
 
-export const outputFile = (outputPath: string, data: string): void => {
+export const outputFile = (outputPath: string, data: string, inputPath?: string): void => {
   let fullPath = path.resolve(outputPath);
 
   if (!path.extname(fullPath)) {
@@ -24,6 +24,16 @@ export const outputFile = (outputPath: string, data: string): void => {
 
   if (path.dirname(fullPath) !== process.cwd()) {
     fs.mkdirSync(path.dirname(fullPath), { recursive: true });
+  }
+
+  if (inputPath) {
+    const output = fs.statSync(fullPath, { bigint: true, throwIfNoEntry: false });
+    if (output) {
+      const input = fs.statSync(inputPath, { bigint: true });
+      if (input.dev === output.dev && input.ino === output.ino) {
+        throw new Error("Cannot overwrite the input file. Specify a different output path.");
+      }
+    }
   }
 
   fs.writeFileSync(fullPath, data, "utf8");

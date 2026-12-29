@@ -3,6 +3,8 @@ import { beforeAll, describe, expect, it, onTestFinished } from "vitest";
 import { spawnSync } from "node:child_process";
 import {
   mkdtempSync,
+  linkSync,
+  symlinkSync,
   copyFileSync,
   mkdirSync,
   rmSync,
@@ -92,6 +94,23 @@ describe("ESM integration", () => {
       createNetlifyTypes(configPath, { label }),
     );
   });
+
+  it.each(["same path", "hard link", "symbolic link"])(
+    "protects the input file when the output uses the %s",
+    (mode) => {
+      const workdir = createWorkdir();
+      const input = path.join(workdir, "config.yml");
+      const output = mode === "same path" ? input : path.join(workdir, "types.ts");
+      copyFileSync(configPath, input);
+      if (mode === "hard link") linkSync(input, output);
+      if (mode === "symbolic link") symlinkSync(input, output);
+
+      const result = runNode([runScript, "config.yml", output], workdir);
+      expect(readFileSync(input)).toEqual(readFileSync(configPath));
+      expect(result.status).toBe(1);
+      expect(result.stderr).toContain("overwrite the input file");
+    },
+  );
 
   it("reports a missing input file and exits with an error", () => {
     const workdir = createWorkdir();
