@@ -4,6 +4,21 @@ interface ResolveOptions {
   externalMediaLibrary?: boolean;
 }
 
+const isMultiple = (field: Field, options: ResolveOptions): boolean => {
+  switch (field.widget) {
+    case "list":
+      return true;
+    case "select":
+    case "relation":
+      return Boolean(field.multiple);
+    case "file":
+    case "image":
+      return Boolean(options.externalMediaLibrary && field.media_library?.config?.multiple);
+    default:
+      return false;
+  }
+};
+
 export const resolveWidget =
   (options: ResolveOptions = {}) =>
   (field: Field): Widget => {
@@ -12,12 +27,7 @@ export const resolveWidget =
       required: field.required !== false,
       label: field.label,
       singularLabel: field.label_singular,
-      multiple:
-        field.widget === "list" ||
-        ((field.widget === "select" || field.widget === "relation") && !!field.multiple) ||
-        (!!options.externalMediaLibrary &&
-          (field.widget === "file" || field.widget === "image") &&
-          !!field.media_library?.config?.multiple),
+      multiple: isMultiple(field, options),
       type: resolveType(field, options),
     };
   };
