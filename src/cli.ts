@@ -5,6 +5,7 @@ import { DEFAULT_DELIMITER, DEFAULT_LABEL, OUTPUT_FILENAME } from "./constants.j
 import { generateTypes } from "./generate.js";
 import { loadConfig } from "./input.js";
 import { outputFile } from "./output.js";
+import { formatErrorMessage } from "./terminal.js";
 import type { NetlifyTsOptions } from "./types.js";
 
 const generateFile = (input: string, output: string, options: NetlifyTsOptions) => {
@@ -17,7 +18,7 @@ const generateFile = (input: string, output: string, options: NetlifyTsOptions) 
     outputFile(output, types, input);
     spinner.succeed();
   } catch (error) {
-    spinner.fail(error instanceof Error ? error.message : String(error));
+    spinner.fail(formatErrorMessage(error));
     process.exitCode = 1;
   }
 };

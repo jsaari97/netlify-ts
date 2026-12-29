@@ -157,6 +157,19 @@ describe("ESM integration", () => {
     expect(existsSync(path.join(workdir, "types.ts"))).toBe(false);
   });
 
+  it("escapes terminal control characters in error output", () => {
+    const workdir = createWorkdir();
+    writeFileSync(
+      path.join(workdir, "config.yml"),
+      'collections:\n  - name: "\u001b]52;c;ZWV2aWw="\n',
+    );
+    const result = runNode([runScript, "config.yml", "types.ts"], workdir);
+
+    expect(result.status).toBe(1);
+    expect(result.stderr).not.toContain("\u001b");
+    expect(result.stderr).toContain("\\u001b");
+  });
+
   it("exits with an error when the output file is a directory", () => {
     const workdir = createWorkdir();
     mkdirSync(path.join(workdir, "types.ts"));
