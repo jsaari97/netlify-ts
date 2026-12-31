@@ -23,8 +23,12 @@ interface CommonField extends BaseField {
     | "map"
     | "date"
     | "datetime"
-    | "color"
-    | "hidden";
+    | "color";
+}
+
+interface HiddenField extends BaseField {
+  widget: "hidden";
+  default?: unknown;
 }
 
 interface BooleanField extends BaseField {
@@ -35,8 +39,8 @@ interface CodeField extends BaseField {
   widget: "code";
   output_code_only?: boolean;
   keys?: {
-    code: string;
-    lang: string;
+    code?: string;
+    lang?: string;
   };
 }
 
@@ -50,6 +54,7 @@ interface ListField extends BaseField {
 
 interface NumberField extends BaseField {
   widget: "number";
+  default?: number | string;
   value_type?: "int" | "float";
 }
 
@@ -92,6 +97,7 @@ interface RootField extends BaseField {
 
 export type Field =
   | CommonField
+  | HiddenField
   | BooleanField
   | ListField
   | NumberField

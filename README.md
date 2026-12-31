@@ -23,6 +23,8 @@ This package generates a [TypeScript](https://www.typescriptlang.org/) schema of
 
 ## Decap content types
 
+The legacy `date` widget is deprecated. Use `datetime` for new fields. Both widgets generate `string` properties.
+
 Fields with no `widget`, richtext fields, and UUID fields generate `string`. An explicit unknown widget still generates `any`.
 
 For front matter, the generator omits only the root `body` field. It keeps nested `body` fields and all `body` fields in JSON, YAML, and TOML data. The collection `format` takes precedence over the file path extension and the collection `extension`. The default is front matter.

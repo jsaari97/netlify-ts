@@ -1,4 +1,4 @@
-import type { PrimitiveName } from "../types/definitions.js";
+import type { PrimitiveName, ResolvedType } from "../types/definitions.js";
 import type { Field } from "../types.js";
 import type { Widget, WidgetType } from "../types/widgets.js";
 
@@ -8,10 +8,10 @@ interface ResolveOptions {
 
 const primitive = (name: PrimitiveName): WidgetType => ({ kind: "primitive", name });
 
-const stringWidget = (name: string): Widget => ({
+const stringWidget = (name: string, required = true): Widget => ({
   kind: "widget",
   name,
-  required: true,
+  required,
   multiple: false,
   type: primitive("string"),
 });
@@ -37,7 +37,7 @@ export const resolveWidget =
     return {
       kind: "widget",
       name: field.name,
-      required: field.required !== false,
+      required: field.widget !== "hidden" && field.required !== false,
       label: field.label,
       singularLabel: field.label_singular,
       multiple: isMultiple(field, options),
@@ -61,7 +61,7 @@ export const resolveType = (field: Field, options: ResolveOptions = {}): WidgetT
     case "file":
       return primitive("string");
     case "number":
-      return primitive("number");
+      return resolveNumberType(field);
     case "boolean":
       return primitive("boolean");
     case "code":
@@ -76,6 +76,7 @@ export const resolveType = (field: Field, options: ResolveOptions = {}): WidgetT
     case "relation":
       return {
         kind: "relation",
+        single: field.multiple ? undefined : field.required === false ? "optional" : "required",
         collection: field.collection,
         file: field.file,
         field: field.value_field,
@@ -91,11 +92,20 @@ type CodeField = Extract<Field, { widget: "code" }>;
 type ListField = Extract<Field, { widget: "list" }>;
 type SelectField = Extract<Field, { widget: "select" }>;
 
+function resolveNumberType(field: Extract<Field, { widget: "number" }>): WidgetType {
+  const number = { kind: "primitive", name: "number" } as const;
+  const members: ResolvedType[] = [number];
+  if (typeof field.default === "string") members.push({ kind: "literal", value: field.default });
+  if (field.required === false && field.default !== "")
+    members.push({ kind: "literal", value: "" });
+  return members.length === 1 ? number : { kind: "union", members };
+}
+
 function resolveCodeType(field: CodeField): WidgetType {
   if (field.output_code_only) return primitive("string");
 
   const { code = "code", lang = "lang" } = field.keys ?? {};
-  return { kind: "fields", fields: [stringWidget(code), stringWidget(lang)] };
+  return { kind: "fields", fields: [stringWidget(code), stringWidget(lang, false)] };
 }
 
 function resolveListType(field: ListField, options: ResolveOptions): WidgetType {
@@ -118,7 +128,6 @@ function resolveListType(field: ListField, options: ResolveOptions): WidgetType 
 }
 
 function resolveSelectType(field: SelectField): WidgetType {
-  if (!field.options.length) return primitive("string");
   const options = field.options.map((option, index) => {
     const value = typeof option === "object" ? option?.value : option;
     if (typeof value !== "string" && !Number.isFinite(value)) {
@@ -128,5 +137,5 @@ function resolveSelectType(field: SelectField): WidgetType {
     }
     return value;
   });
-  return { kind: "select", options };
+  return { kind: "select", options, nullable: field.required === false || undefined };
 }

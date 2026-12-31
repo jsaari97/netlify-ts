@@ -1,7 +1,13 @@
 import { wrapArrays } from "./array.js";
-import type { TypedList, Widget, WidgetType } from "../types/widgets.js";
+import type { SelectType, TypedList, Widget, WidgetType } from "../types/widgets.js";
 import { createNaming, type GeneratedName } from "./naming.js";
-import type { Definition, InterfaceDefinition, Property, TypeNode } from "../types/definitions.js";
+import type {
+  ResolvedType,
+  Definition,
+  InterfaceDefinition,
+  Property,
+  TypeNode,
+} from "../types/definitions.js";
 import type { NetlifyTsOptions } from "../types.js";
 
 const isNestedWidget = (value: WidgetType): value is Widget => value.kind === "widget";
@@ -73,7 +79,24 @@ export const buildDefinitions = (collections: RootWidget[], options: NetlifyTsOp
     return { kind: "union", members: interfaces.map(({ name }) => ({ kind: "reference", name })) };
   }
 
-  function buildTypeNode(value: Exclude<WidgetType, Widget>, name: GeneratedName): TypeNode {
+  function buildSelection(value: SelectType, name: GeneratedName): ResolvedType {
+    if (!value.options.length) return { kind: "primitive", name: "string" };
+    const alias = optionsName(name);
+    definitions.push({
+      kind: "alias",
+      name: alias.value,
+      type: {
+        kind: "union",
+        members: value.options.map((option) => ({ kind: "literal", value: option })),
+      },
+    });
+    return { kind: "reference", name: alias.value };
+  }
+
+  function buildTypeNode(
+    value: Exclude<WidgetType, Widget | SelectType>,
+    name: GeneratedName,
+  ): TypeNode {
     switch (value.kind) {
       case "primitive":
         return { kind: "primitive", name: value.name };
@@ -84,22 +107,11 @@ export const buildDefinitions = (collections: RootWidget[], options: NetlifyTsOp
           properties: buildProperties(value, name),
         });
         return { kind: "reference", name: name.value };
+      case "union":
       case "relation":
         return value;
       case "typedList":
         return buildVariants(name, value);
-      case "select": {
-        const alias = optionsName(name);
-        definitions.push({
-          kind: "alias",
-          name: alias.value,
-          type: {
-            kind: "union",
-            members: value.options.map((option) => ({ kind: "literal", value: option })),
-          },
-        });
-        return { kind: "reference", name: alias.value };
-      }
     }
   }
 
@@ -107,23 +119,32 @@ export const buildDefinitions = (collections: RootWidget[], options: NetlifyTsOp
     let item = widget;
     let name = nameOf(item, parent);
     let required = item.required;
-    let dimensions = Number(item.multiple);
+    let dimensions = 0;
 
     // A single-field list uses the outer property name and the innermost item type.
     while (isNestedWidget(item.type)) {
+      if (item.multiple) dimensions++;
       item = item.type;
       name = nameOf(item, name);
       // A single-field list has only one property to carry optionality.
       required &&= item.required;
-      if (item.multiple) dimensions++;
     }
 
-    return { value: item.type, name, required, dimensions };
+    return { value: item.type, name, required, dimensions, multiple: item.multiple };
   }
 
   function buildProperty(widget: Widget, parent: GeneratedName): Property {
-    const { value, name, required, dimensions } = resolveListDimensions(widget, parent);
-    const type = wrapArrays(buildTypeNode(value, name), dimensions);
+    const { value, name, required, dimensions, multiple } = resolveListDimensions(widget, parent);
+    let type: TypeNode;
+    if (value.kind === "select") {
+      const selection = wrapArrays(buildSelection(value, name), Number(multiple));
+      type = value.nullable
+        ? { kind: "union", members: [selection, { kind: "primitive", name: "null" }] }
+        : selection;
+    } else {
+      type = wrapArrays(buildTypeNode(value, name), Number(multiple));
+    }
+    type = wrapArrays(type, dimensions);
     return { name: widget.name, required, type };
   }
 

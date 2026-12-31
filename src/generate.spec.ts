@@ -342,7 +342,7 @@ describe("Type generation", () => {
         },
       ],
     });
-    expect(types).toContain('"post-id"?: number;');
+    expect(types).toContain('"post-id"?: number | "";');
     expect(types).toContain('"post-title": string;');
     expect(types).toContain('"related-post": number;');
     expect(types).toContain('"post-info": posts_post_info;');
@@ -593,3 +593,35 @@ it.each([Infinity, -Infinity, NaN])("rejects non-finite select values (%s)", (va
     );
   }
 });
+
+it.each([false, true])(
+  "keeps single relation values separate from cached targets (optional first: %s)",
+  (optionalFirst) => {
+    const callers = [optionalFirst, !optionalFirst].flatMap((optional) =>
+      ["id", "choice", "choices.*"].map((value_field, index) => ({
+        name: (optional ? "optional" : "required") + index,
+        widget: "relation" as const,
+        collection: "Entry",
+        value_field,
+        required: !optional,
+      })),
+    );
+    const output = generateTypes({
+      collections: [
+        {
+          name: "Entry",
+          fields: [
+            { name: "id", widget: "number", required: false },
+            { name: "choice", widget: "select", options: ["a"], required: false },
+            { name: "choices", widget: "select", options: ["a"], multiple: true, required: false },
+            ...callers,
+          ],
+        },
+      ],
+    });
+    ["number", "Entry_choice_options", "Entry_choices_options"].forEach((type, index) => {
+      expect(output).toContain(`required${index}: ${type};`);
+      expect(output).toContain(`optional${index}?: ${type} | "";`);
+    });
+  },
+);

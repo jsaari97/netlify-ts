@@ -1,3 +1,5 @@
+import { dump } from "js-yaml";
+import type { NetlifyCMSConfig } from "./types.js";
 import { render } from "./render.js";
 import { resolveRelations } from "./widget/relation.js";
 import createNetlifyTypes from "./index.js";
@@ -155,6 +157,100 @@ describe("ESM integration", () => {
       const badIds: Ids = ["0"];
       // @ts-expect-error Null applies to the selection, not its items.
       const badRows: Rows = [[null]];
+    `,
+    );
+    checkTypes(workdir);
+  });
+
+  it("checks saved widget values for equivalent TypeScript and YAML inputs", () => {
+    const workdir = createWorkdir();
+    const config = {
+      collections: [
+        {
+          name: "Entry",
+          fields: [
+            { name: "count", widget: "number", default: 42 },
+            { name: "quoted", widget: "number", default: "42" },
+            { name: "amount", widget: "number", required: false, value_type: "float" },
+            { name: "choice", widget: "select", options: ["yes"], required: false },
+            {
+              name: "choices",
+              widget: "select",
+              options: ["yes"],
+              multiple: true,
+              required: false,
+            },
+            { name: "fixed", widget: "select", options: ["yes"] },
+            { name: "many", widget: "select", options: ["yes"], multiple: true },
+            {
+              name: "rows",
+              widget: "list",
+              field: {
+                name: "item",
+                widget: "select",
+                options: ["yes"],
+                multiple: true,
+                required: false,
+              },
+            },
+            { name: "snippet", widget: "code", keys: { code: "source" } },
+            { name: "sample", widget: "code", keys: { lang: "language" } },
+            { name: "raw", widget: "code", output_code_only: true },
+            { name: "metadata", widget: "hidden", default: { enabled: true } },
+            { name: "legacy", widget: "date" },
+            { name: "time", widget: "datetime" },
+            { name: "title" },
+            { name: "link", widget: "relation", collection: "Entry", value_field: "amount" },
+            {
+              name: "other",
+              widget: "relation",
+              collection: "Entry",
+              value_field: "choice",
+              required: false,
+            },
+          ],
+        },
+      ],
+    } satisfies NetlifyCMSConfig;
+    const output = createNetlifyTypes(config);
+    const file = path.join(workdir, "config.yml");
+    writeFileSync(file, dump(config));
+    expect(createNetlifyTypes(file)).toBe(output);
+    expect(output).toContain('quoted: number | "42";');
+    expect(output).toContain("metadata?: any;");
+    expect(output).toContain("lang?: string;");
+    expect(output).toContain("language?: string;");
+    expect(output).toContain("rows?: (Entry_rows_item_options[] | null)[];");
+    writeFileSync(
+      file,
+      "collections: [{name: Entry, fields: [{name: custom, widget: unknown}, {name: title}]}]",
+    );
+    expect(createNetlifyTypes(file)).toContain("custom: any;\n  title: string;");
+    writeFileSync(
+      path.join(workdir, "types.ts"),
+      output +
+        `
+      const saved: Entry = {
+        count:42, quoted:"42", amount:"", choice:null, choices:null, rows:[null,["yes"]],
+        fixed:"yes", many:["yes"], snippet:{source:""}, sample:{code:""}, raw:"",
+        legacy:"", time:"", title:"", link:0, other:""
+      };
+      const edited: Entry = {...saved, count:0, quoted:2, amount:1.25};
+      const omitted: Pick<Entry,"choice"|"choices"|"metadata"> = {};
+      // @ts-expect-error Numeric defaults do not admit strings.
+      saved.count = "42";
+      // @ts-expect-error Only the exact quoted default is valid.
+      saved.quoted = "43";
+      // @ts-expect-error Required single selections cannot be null.
+      saved.fixed = null;
+      // @ts-expect-error Required multiple selections cannot be null.
+      saved.many = null;
+      // @ts-expect-error Only the whole selection can be null.
+      saved.rows = [[null]];
+      // @ts-expect-error Required relations cannot be cleared.
+      saved.link = "";
+      // @ts-expect-error Cleared optional relations use the empty string.
+      saved.other = null;
     `,
     );
     checkTypes(workdir);

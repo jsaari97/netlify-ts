@@ -149,7 +149,12 @@ describe("Resolve widget type", () => {
         collection: "collection",
         value_field: "name.first",
       }),
-    ).toEqual({ kind: "relation", collection: "collection", field: "name.first" });
+    ).toEqual({
+      kind: "relation",
+      single: "required",
+      collection: "collection",
+      field: "name.first",
+    });
   });
 
   test("map", () => {
@@ -172,7 +177,7 @@ describe("Resolve widget type", () => {
             kind: "widget",
             name: "lang",
             type: primitive("string"),
-            required: true,
+            required: false,
             multiple: false,
           },
         ],
@@ -202,7 +207,7 @@ describe("Resolve widget type", () => {
             kind: "widget",
             name: "bash",
             type: primitive("string"),
-            required: true,
+            required: false,
             multiple: false,
           },
         ],

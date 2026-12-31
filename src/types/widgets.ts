@@ -1,4 +1,4 @@
-import type { PrimitiveName, Relation } from "./definitions.js";
+import type { PrimitiveName, Relation, ResolvedType } from "./definitions.js";
 
 export interface PrimitiveType {
   kind: "primitive";
@@ -12,6 +12,7 @@ export interface FieldsType {
 
 export interface SelectType {
   kind: "select";
+  nullable?: boolean;
   options: (string | number)[];
 }
 
@@ -21,7 +22,14 @@ export interface TypedList {
   variants: Widget[];
 }
 
-export type WidgetType = PrimitiveType | Relation | Widget | FieldsType | SelectType | TypedList;
+export type WidgetType =
+  | Extract<ResolvedType, { kind: "union" }>
+  | PrimitiveType
+  | Relation
+  | Widget
+  | FieldsType
+  | SelectType
+  | TypedList;
 
 export interface Widget {
   kind: "widget";
