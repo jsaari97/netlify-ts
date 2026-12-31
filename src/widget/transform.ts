@@ -68,6 +68,9 @@ export const buildDefinitions = (collections: RootWidget[], options: NetlifyTsOp
   const { nameOf, optionsName } = createNaming(options);
   const definitions: Definition[] = [];
 
+  const { roots, collectionNames, fileNames } = resolveRootNames(collections, nameOf);
+  const localizedTargets = new Map<string, { default: string; translation: string }>();
+
   function buildProperties(value: WidgetType, parent: GeneratedName): Property[] {
     if (value.kind !== "fields") throw new Error(`Expected an object for "${parent.value}".`);
 
@@ -164,9 +167,6 @@ export const buildDefinitions = (collections: RootWidget[], options: NetlifyTsOp
     return { name: widget.name, required, type };
   }
 
-  const { roots, collectionNames, fileNames } = resolveRootNames(collections, nameOf);
-  const localizedTargets = new Map<string, { default: string; translation: string }>();
-
   function addInterface(value: WidgetType, name: GeneratedName): Reference {
     definitions.push({
       kind: "interface",
@@ -186,25 +186,21 @@ export const buildDefinitions = (collections: RootWidget[], options: NetlifyTsOp
     );
     localizedTargets.set(name.value, { default: original.name, translation: translation.name });
 
-    const { structure, locales, default_locale } = settings;
-    if (structure === "single_file") {
-      definitions.push({
-        kind: "interface",
-        name: name.value,
-        properties: locales.map((locale) => ({
-          name: locale,
-          required: true,
-          type: locale === default_locale ? original : translation,
-        })),
-      });
-      return;
-    }
+    if (settings.structure === "single_file") {
+      const properties = settings.locales.map((locale) => ({
+        name: locale,
+        required: true,
+        type: locale === settings.default_locale ? original : translation,
+      }));
 
-    definitions.push({
-      kind: "alias",
-      name: name.value,
-      type: { kind: "union", members: [original, translation] },
-    });
+      definitions.push({ kind: "interface", name: name.value, properties });
+    } else {
+      definitions.push({
+        kind: "alias",
+        name: name.value,
+        type: { kind: "union", members: [original, translation] },
+      });
+    }
   }
 
   for (const { root, name } of roots) {

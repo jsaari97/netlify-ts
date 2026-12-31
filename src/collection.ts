@@ -70,11 +70,11 @@ const normalizeFileEntry = (
   collection: UnknownRecord,
   singleFile: boolean,
 ): NormalizedRoot => {
-  const fileName = isRecord(file) ? nameOf(file) : undefined;
-  if (!isRecord(file) || fileName === undefined) {
+  if (!isRecord(file) || typeof file.name !== "string") {
     throw new Error(`File in collection "${collectionName}" must have a name string.`);
   }
 
+  const fileName = file.name;
   const context = `File "${fileName}" in collection "${collectionName}"`;
   return toRootField(
     file,

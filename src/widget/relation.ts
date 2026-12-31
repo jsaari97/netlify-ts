@@ -236,13 +236,17 @@ export const resolveRelations = (
       if (key.done) {
         paths.pop();
         ({ type, arrayDepth } = finishPath(path, type, arrayDepth));
-      } else if (key.value === "*") {
+        continue;
+      }
+
+      if (key.value === "*") {
         if (arrayDepth > 0) arrayDepth -= 1;
         else type = wildcardItem(type);
-      } else {
-        arrayDepth = 0;
-        type = resolveProperty(path, type, key.value);
+        continue;
       }
+
+      arrayDepth = 0;
+      type = resolveProperty(path, type, key.value);
     }
   }
 
