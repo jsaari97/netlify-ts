@@ -1,6 +1,5 @@
 import yargs from "yargs/yargs";
 import { hideBin } from "yargs/helpers";
-import ora from "ora";
 import { DEFAULT_DELIMITER, DEFAULT_LABEL, OUTPUT_FILENAME } from "./constants.js";
 import { generateTypes } from "./generate.js";
 import { loadConfig } from "./input.js";
@@ -9,19 +8,15 @@ import { formatErrorMessage } from "./terminal.js";
 import type { NetlifyTsOptions } from "./types.js";
 
 const generateFile = (input: string, output: string, options: NetlifyTsOptions) => {
-  const spinner = ora("Loading config").start();
-
   try {
     const config = loadConfig(input);
-
-    spinner.succeed().start("Generating types");
     const types = generateTypes(config, options);
 
-    spinner.succeed().start("Saving file");
     outputFile(output, types, input);
-    spinner.succeed();
+
+    console.log("Generated TypeScript types.");
   } catch (error) {
-    spinner.fail(formatErrorMessage(error));
+    console.error(formatErrorMessage(error));
     process.exitCode = 1;
   }
 };

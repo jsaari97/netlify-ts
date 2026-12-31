@@ -22,6 +22,8 @@ describe("CLI integration", () => {
     const result = runNode([runScript, configPath, "--capitalize", "--delimiter=__"], workdir);
 
     expect(result.status, result.stderr).toBe(0);
+    expect(result.stdout.trim()).toBe("Generated TypeScript types.");
+    expect(result.stderr).toBe("");
     expect(readFileSync(path.join(workdir, "netlify-types.ts"), "utf8")).toBe(
       createNetlifyTypes(configPath, { capitalize: true, delimiter: "__" }),
     );
@@ -89,6 +91,7 @@ describe("CLI integration", () => {
     const workdir = createWorkdir();
     const result = runNode([runScript, "missing.yml", "types.ts"], workdir);
 
+    expect(result.stdout).toBe("");
     expect(result.stderr).toContain("missing.yml");
     expect(result.status).toBe(1);
     expect(existsSync(path.join(workdir, "types.ts"))).toBe(false);
