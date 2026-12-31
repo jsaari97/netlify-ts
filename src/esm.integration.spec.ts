@@ -543,6 +543,37 @@ describe("ESM integration", () => {
     );
     expect(output).toContain("body?: string;");
   });
+  it.each(["multiple_files", "multiple_folders", "single_file"] as const)(
+    "resolves relations to %s entry interfaces",
+    (structure) => {
+      const author = { widget: "relation", collection: "Authors", i18n: true } as const;
+      const fields = [
+        { ...author, name: "id", value_field: "id" },
+        { ...author, name: "record", value_field: "*" },
+      ];
+      const output = localizedTypes(
+        {
+          i18n: { structure, locales: ["en", "pt-BR"] },
+          collections: [
+            { name: "Plain", fields },
+            { name: "Posts", i18n: true, fields },
+            { name: "Authors", i18n: true, fields: [{ name: "id", widget: "number", i18n: true }] },
+          ],
+        },
+        `
+      const plain: Plain = {id:11,record:{id:11}};
+      const original: Posts_default = plain;
+      const translation: Posts_translation = {id:21,record:{id:21}};
+      // @ts-expect-error The public root must not cause a fallback to any.
+      plain.id = "11";
+      // @ts-expect-error Translations still use numeric IDs.
+      translation.id = "21";
+    `,
+      );
+      expect(output).toContain("record: Authors_default;");
+      expect(output).toContain("record?: Authors_translation;");
+    },
+  );
   function checkTypes(workdir: string) {
     const compiler = runNode(
       [

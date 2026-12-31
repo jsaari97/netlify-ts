@@ -43,13 +43,13 @@ export const generateTypes = (config: NetlifyCMSConfig, options: NetlifyTsOption
         ...resolve(root),
         fileCollection: root.fileCollection,
         localization,
-        copyDuplicates: !collection.files || Boolean(collection.files[index].i18n),
+        copyDuplicates: !Array.isArray(collection.files) || Boolean(collection.files[index].i18n),
       }),
     );
   });
-  const { definitions, collectionNames, fileNames } = buildDefinitions(widgets, options);
+  const { definitions, ...targets } = buildDefinitions(widgets, options);
   validateDefinitions(definitions);
 
-  const resolved = resolveRelations(definitions, { collectionNames, fileNames, delimiter });
+  const resolved = resolveRelations(definitions, { ...targets, delimiter });
   return render(resolved);
 };

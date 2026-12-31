@@ -70,6 +70,8 @@ export function translatedEntry(entry: Widget, copyDuplicates: boolean): Widget 
           }));
         return { ...type, fields };
       }
+      case "relation":
+        return { ...type, translated: true };
       case "widget":
         return { ...type, type: translate(type.type, true) };
       case "typedList":

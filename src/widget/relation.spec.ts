@@ -209,3 +209,32 @@ it("uses the file name map before looking up the relation field", () => {
   const [resolved] = resolveRelations([posts, object("SiteInfo", { cost: number })], { fileNames });
   expect(resolved).toEqual(object("posts", { cost: number }));
 });
+
+it.each([true, false])(
+  "isolates localized paths in the cache (translation first: %s)",
+  (translationFirst) => {
+    const callers = [translationFirst, !translationFirst].map((translated) => {
+      const name = translated ? "Translated" : "Default";
+      const target = { ...relation("authors", "details"), translated };
+      return object(name, { first: target, again: target });
+    });
+    const result = resolveRelations(
+      [
+        ...callers,
+        object("OriginalAuthor", { details: ref("OriginalDetails") }),
+        object("TranslatedAuthor", { details: ref("TranslatedDetails") }),
+      ],
+      {
+        localizedTargets: new Map([
+          ["authors", { default: "OriginalAuthor", translation: "TranslatedAuthor" }],
+        ]),
+      },
+    );
+    expect(result).toContainEqual(
+      object("Default", { first: ref("OriginalDetails"), again: ref("OriginalDetails") }),
+    );
+    expect(result).toContainEqual(
+      object("Translated", { first: ref("TranslatedDetails"), again: ref("TranslatedDetails") }),
+    );
+  },
+);

@@ -3,6 +3,7 @@ import { wrapArrays } from "./array.js";
 import type { SelectType, TypedList, Widget, WidgetType } from "../types/widgets.js";
 import { createNaming, type GeneratedName } from "./naming.js";
 import type {
+  Reference,
   ResolvedType,
   Definition,
   InterfaceDefinition,
@@ -154,7 +155,8 @@ export const buildDefinitions = (collections: RootWidget[], options: NetlifyTsOp
   }
 
   const { roots, collectionNames, fileNames } = resolveRootNames(collections, nameOf);
-  function addEntry(root: Widget, name: GeneratedName): ResolvedType {
+  const localizedTargets = new Map<string, { default: string; translation: string }>();
+  function addEntry(root: Widget, name: GeneratedName): Reference {
     definitions.push({
       kind: "interface",
       name: name.value,
@@ -173,6 +175,7 @@ export const buildDefinitions = (collections: RootWidget[], options: NetlifyTsOp
       translatedEntry(root, root.copyDuplicates ?? true),
       nameOf({ name: "translation" }, name),
     );
+    localizedTargets.set(name.value, { default: original.name, translation: translation.name });
     const { structure, locales, default_locale } = root.localization;
     if (structure === "single_file") {
       definitions.push({
@@ -193,5 +196,5 @@ export const buildDefinitions = (collections: RootWidget[], options: NetlifyTsOp
     });
   }
 
-  return { definitions, collectionNames, fileNames };
+  return { definitions, collectionNames, fileNames, localizedTargets };
 };

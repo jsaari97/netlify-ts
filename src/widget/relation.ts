@@ -11,6 +11,7 @@ import type {
 interface RelationOptions {
   collectionNames?: ReadonlyMap<string, string>;
   fileNames?: ReadonlyMap<string, ReadonlyMap<string, string>>;
+  localizedTargets?: ReadonlyMap<string, { default: string; translation: string }>;
   delimiter?: string;
 }
 
@@ -92,11 +93,19 @@ function createPathStack() {
 }
 
 function resolveTarget(
-  { collection, file }: Relation,
-  { collectionNames, fileNames }: RelationOptions,
+  { collection, file, translated }: Relation,
+  { collectionNames, fileNames, localizedTargets }: RelationOptions,
 ) {
-  if (file !== undefined) return fileNames?.get(collection)?.get(file);
-  return collectionNames ? collectionNames.get(collection) : collection;
+  const name =
+    file !== undefined
+      ? fileNames?.get(collection)?.get(file)
+      : collectionNames
+        ? collectionNames.get(collection)
+        : collection;
+  if (name === undefined) return;
+  // Look up an entry interface before indexing the path or consulting the cache.
+  const entries = localizedTargets?.get(name);
+  return entries ? (translated ? entries.translation : entries.default) : name;
 }
 
 export const resolveRelations = (

@@ -2,6 +2,7 @@ export type PrimitiveName = "string" | "number" | "boolean" | "any" | "null";
 
 export interface Relation {
   kind: "relation";
+  translated?: boolean;
   single?: "required" | "optional";
   collection: string;
   file?: string;

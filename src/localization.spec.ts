@@ -98,3 +98,60 @@ it.each([true, false])(
     });
   },
 );
+
+it("reports collisions with generated entry names", () => {
+  expect(() =>
+    generateTypes({
+      i18n: global,
+      collections: [
+        { name: "Posts", i18n: true, fields: [] },
+        { name: "Posts_default", fields: [] },
+      ],
+    }),
+  ).toThrow('Duplicate generated type name "Posts_default"');
+});
+
+it("uses the localized file interface with custom names", () => {
+  const output = generateTypes(
+    {
+      i18n: { structure: "single_file", locales: ["en", "pt-BR"] },
+      collections: [
+        {
+          name: "Posts",
+          i18n: true,
+          fields: [
+            {
+              name: "target",
+              widget: "relation",
+              collection: "Pages",
+              file: "Author",
+              value_field: "details",
+              i18n: true,
+            },
+          ],
+        },
+        {
+          name: "Pages",
+          i18n: true,
+          files: [
+            {
+              name: "Author",
+              i18n: true,
+              fields: [
+                {
+                  name: "details",
+                  widget: "object",
+                  i18n: true,
+                  fields: [{ name: "id", widget: "number", i18n: true }],
+                },
+              ],
+            },
+          ],
+        },
+      ],
+    },
+    { capitalize: true, delimiter: "" },
+  );
+  expect(output).toContain("target: AuthorDefaultDetails;");
+  expect(output).toContain("target?: AuthorTranslationDetails;");
+});
