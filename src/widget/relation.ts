@@ -82,6 +82,7 @@ interface PathFrame {
   cache: Map<string, CachedResult>;
   field: string;
   kind: "path";
+  cycleKey: string;
   reference: string;
   keys: Iterator<string>;
   interfaceName: string;
@@ -103,11 +104,12 @@ function createPathStack() {
 
   return {
     push(path: PathFrame) {
-      if (active.has(path.reference)) {
-        throw new Error(`Circular relation: ${[...active, path.reference].join(" -> ")}`);
+      if (active.has(path.cycleKey)) {
+        const chain = [...paths, path].map((frame) => frame.reference);
+        throw new Error(`Circular relation: ${chain.join(" -> ")}`);
       }
 
-      active.add(path.reference);
+      active.add(path.cycleKey);
       paths.push(path);
     },
 
@@ -117,7 +119,7 @@ function createPathStack() {
 
     pop() {
       const path = paths.pop();
-      if (path) active.delete(path.reference);
+      if (path) active.delete(path.cycleKey);
     },
   };
 }
@@ -179,6 +181,7 @@ export const resolveRelations = (
       single: relation.single,
       cache,
       field,
+      cycleKey: JSON.stringify([target, field]),
       reference: file === undefined ? `${collection}/${field}` : `${collection}/${file}/${field}`,
       keys: field.split(".").values(),
       interfaceName: target,

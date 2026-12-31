@@ -157,6 +157,21 @@ describe("Structured relation resolution", () => {
     );
   });
 
+  it.each([true, false])(
+    "distinguishes slashes in collection and field names (source first: %s)",
+    (sourceFirst) => {
+      const source = object("posts", { link: relation("a", "b/id") });
+      const middle = object("a", { "b/id": relation("a/b", "id") });
+      const target = object("a/b", { id: number });
+      const definitions = sourceFirst ? [source, middle, target] : [middle, target, source];
+
+      const resolved = resolveRelations(definitions);
+
+      expect(resolved).toContainEqual(object("posts", { link: number }));
+      expect(resolved).toContainEqual(object("a", { "b/id": number }));
+    },
+  );
+
   it("allows independent references within a collection", () => {
     const id = relation("posts", "id");
     const posts = object("posts", { id: number, parent: id, related: array(id) });
