@@ -12,13 +12,16 @@ const isSameFile = (inputPath: string, outputPath: string): boolean => {
   return input.dev === output.dev && input.ino === output.ino;
 };
 
+const isDirectoryOutput = (outputPath: string, target: string): boolean => {
+  if (!path.extname(target) || outputPath.endsWith("/") || outputPath.endsWith(path.sep)) {
+    return true;
+  }
+  return fs.lstatSync(target, { throwIfNoEntry: false })?.isDirectory() ?? false;
+};
+
 export const outputFile = (outputPath: string, data: string, inputPath?: string): void => {
   const target = path.resolve(outputPath);
-  const directory =
-    !path.extname(target) ||
-    outputPath.endsWith("/") ||
-    outputPath.endsWith(path.sep) ||
-    fs.lstatSync(target, { throwIfNoEntry: false })?.isDirectory();
+  const directory = isDirectoryOutput(outputPath, target);
   const file = directory ? path.join(target, OUTPUT_FILENAME) : target;
   fs.mkdirSync(path.dirname(file), { recursive: true });
 

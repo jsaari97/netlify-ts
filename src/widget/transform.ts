@@ -20,14 +20,18 @@ type RootWidget = Widget & {
   copyDuplicates?: boolean;
 };
 
-function resolveRootNames(
-  collections: RootWidget[],
-  nameOf: ReturnType<typeof createNaming>["nameOf"],
-) {
+type NameOf = ReturnType<typeof createNaming>["nameOf"];
+
+interface RootEntry {
+  root: RootWidget;
+  name: GeneratedName;
+}
+
+function resolveRootNames(collections: RootWidget[], nameOf: NameOf) {
   const collectionNames = new Map<string, string>();
   const fileNames = new Map<string, Map<string, string>>();
 
-  const roots = collections.map((root) => ({ root, name: nameOf(root) }));
+  const roots: RootEntry[] = collections.map((root) => ({ root, name: nameOf(root) }));
   const generatedCounts = new Map<string, number>();
   const sourceCounts = new Map<string, number>();
   for (const { root, name } of roots) {
@@ -35,21 +39,22 @@ function resolveRootNames(
     sourceCounts.set(root.name, (sourceCounts.get(root.name) ?? 0) + 1);
   }
 
-  for (const entry of roots) {
-    const collection = entry.root;
-    const parent = collection.fileCollection;
-    if (parent !== undefined) {
-      // Qualify file interfaces only when their generated names collide.
-      if ((generatedCounts.get(entry.name.value) ?? 0) > 1) {
-        entry.name = nameOf(collection, nameOf({ name: parent }));
-      }
-      const files = fileNames.get(parent) ?? new Map<string, string>();
-      files.set(collection.name, entry.name.value);
-      fileNames.set(parent, files);
+  const registerFileRoot = (entry: RootEntry, parent: string): void => {
+    // Qualify file interfaces only when their generated names collide.
+    if ((generatedCounts.get(entry.name.value) ?? 0) > 1) {
+      entry.name = nameOf(entry.root, nameOf({ name: parent }));
     }
+    const files = fileNames.get(parent) ?? new Map<string, string>();
+    files.set(entry.root.name, entry.name.value);
+    fileNames.set(parent, files);
+  };
+
+  for (const entry of roots) {
+    const parent = entry.root.fileCollection;
+    if (parent !== undefined) registerFileRoot(entry, parent);
     // Preserve direct lookup by the original name for unambiguous roots.
-    if (parent === undefined || sourceCounts.get(collection.name) === 1) {
-      collectionNames.set(collection.name, entry.name.value);
+    if (parent === undefined || sourceCounts.get(entry.root.name) === 1) {
+      collectionNames.set(entry.root.name, entry.name.value);
     }
   }
 
@@ -133,18 +138,23 @@ export const buildDefinitions = (collections: RootWidget[], options: NetlifyTsOp
     return { value: item.type, name, required, dimensions, multiple: item.multiple };
   }
 
+  function buildValueType(
+    value: Exclude<WidgetType, Widget>,
+    name: GeneratedName,
+    multiple: boolean,
+  ): TypeNode {
+    if (value.kind !== "select") {
+      return wrapArrays(buildTypeNode(value, name), Number(multiple));
+    }
+
+    const selection = wrapArrays(buildSelection(value, name), Number(multiple));
+    if (!value.nullable) return selection;
+    return { kind: "union", members: [selection, { kind: "primitive", name: "null" }] };
+  }
+
   function buildProperty(widget: Widget, parent: GeneratedName): Property {
     const { value, name, required, dimensions, multiple } = resolveListDimensions(widget, parent);
-    let type: TypeNode;
-    if (value.kind === "select") {
-      const selection = wrapArrays(buildSelection(value, name), Number(multiple));
-      type = value.nullable
-        ? { kind: "union", members: [selection, { kind: "primitive", name: "null" }] }
-        : selection;
-    } else {
-      type = wrapArrays(buildTypeNode(value, name), Number(multiple));
-    }
-    type = wrapArrays(type, dimensions);
+    const type = wrapArrays(buildValueType(value, name, multiple), dimensions);
     return { name: widget.name, required, type };
   }
 

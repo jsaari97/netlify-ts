@@ -12,7 +12,8 @@ export function mediaLibrarySettings(
   config: Pick<NetlifyCMSConfig, "media_library">,
 ): MediaLibrarySettings {
   const library = config.media_library;
-  if (library?.name !== "cloudinary" && !hasExternalMediaLibrary(config)) return {};
+  const isCloudinary = library?.name === "cloudinary";
+  if (!isCloudinary && !hasExternalMediaLibrary(config)) return {};
   return { provider: library?.name, multiple: library?.config?.multiple };
 }
 
@@ -20,13 +21,15 @@ export function resolveMedia(
   field: Extract<Field, { widget: "file" | "image" }>,
   settings: MediaLibrarySettings,
 ): Pick<Widget, "multiple" | "type"> {
-  const cloudinary = settings.provider === "cloudinary";
+  const isCloudinary = settings.provider === "cloudinary";
+  const fieldAllowsMultiple = field.media_library?.config?.multiple;
   const multiple = Boolean(
-    (cloudinary && settings.multiple) ||
-    (settings.provider && field.media_library?.config?.multiple),
+    (isCloudinary && settings.multiple) || (settings.provider && fieldAllowsMultiple),
   );
   const item = { kind: "primitive", name: "string" } as const;
-  if (!cloudinary || !multiple || field.required !== false) return { multiple, type: item };
+
+  const isClearableCloudinaryArray = isCloudinary && multiple && field.required === false;
+  if (!isClearableCloudinaryArray) return { multiple, type: item };
 
   // Remove all clears the entire array. Only an enclosing list adds another dimension.
   return {

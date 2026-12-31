@@ -17,11 +17,13 @@ function validateField(field: unknown, path: string, variant = false): void {
 
   if (variant || field.widget === "object" || field.widget === "root") {
     validateFields(field.fields, `${path}.fields`);
-  } else if (field.widget === "list") {
-    if (field.field !== undefined) validateField(field.field, `${path}.field`);
-    if (field.fields !== undefined) validateFields(field.fields, `${path}.fields`);
-    if (field.types !== undefined) validateFields(field.types, `${path}.types`, true);
+    return;
   }
+  if (field.widget !== "list") return;
+
+  if (field.field !== undefined) validateField(field.field, `${path}.field`);
+  if (field.fields !== undefined) validateFields(field.fields, `${path}.fields`);
+  if (field.types !== undefined) validateFields(field.types, `${path}.types`, true);
 }
 
 function validateFields(fields: unknown, path: string, variants = false): void {

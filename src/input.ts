@@ -68,7 +68,7 @@ export const loadConfig = (config: string | NetlifyCMSConfig): NetlifyCMSConfig 
 };
 
 const loadConfigFile = (fileName: string): NetlifyCMSConfig => {
-  if (!path.extname(fileName).match(/\.ya?ml$/)) {
+  if (!/\.ya?ml$/.test(path.extname(fileName))) {
     throw new Error("Invalid filetype, must be an yaml file");
   }
 

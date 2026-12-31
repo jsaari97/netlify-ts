@@ -4,10 +4,9 @@ import type { LocalizationConfig } from "./types/config.js";
 
 export type Localization = Required<LocalizationConfig>;
 
-function validateLocalization(
-  config: Partial<LocalizationConfig>,
-): asserts config is LocalizationConfig {
-  const { locales, default_locale, structure } = config;
+const LOCALIZATION_STRUCTURES = new Set(["multiple_files", "multiple_folders", "single_file"]);
+
+function validateLocales(locales: unknown): asserts locales is string[] {
   if (
     !Array.isArray(locales) ||
     locales.length === 0 ||
@@ -16,13 +15,17 @@ function validateLocalization(
     throw new Error("Localization requires a nonempty list of locale names.");
   }
   if (new Set(locales).size !== locales.length) throw new Error("Duplicate locale name.");
+}
+
+function validateLocalization(
+  config: Partial<LocalizationConfig>,
+): asserts config is LocalizationConfig {
+  const { locales, default_locale, structure } = config;
+  validateLocales(locales);
   if (default_locale != null && !locales.includes(default_locale)) {
     throw new Error(`Default locale "${default_locale}" is not in the locale list.`);
   }
-  if (
-    structure !== undefined &&
-    !["multiple_files", "multiple_folders", "single_file"].includes(structure)
-  ) {
+  if (structure !== undefined && !LOCALIZATION_STRUCTURES.has(structure)) {
     throw new Error(`Invalid localization structure "${structure}".`);
   }
 }
@@ -38,12 +41,14 @@ function resolveLocalization(config: Partial<LocalizationConfig>): Localization 
 
 function validateFileStructure(collection: Collection, settings: Localization) {
   if (!Array.isArray(collection.files)) return;
-  const invalidFile = collection.files.some((file) => {
+
+  const hasInvalidFileOverride = collection.files.some((file) => {
     const config = file?.i18n;
     if (!config || typeof config !== "object") return false;
-    return config.structure && config.structure !== "single_file";
+    return Boolean(config.structure) && config.structure !== "single_file";
   });
-  if (settings.structure !== "single_file" || invalidFile) {
+  const hasInvalidStructure = settings.structure !== "single_file" || hasInvalidFileOverride;
+  if (hasInvalidStructure) {
     throw new Error("Localized file collections require single_file.");
   }
 }
@@ -75,6 +80,14 @@ function includeTranslatedField(
   return i18n === true || i18n === "translate";
 }
 
+function translateField(field: Widget, copyDuplicates: boolean, inRow: boolean): Widget {
+  const keepsOriginalType = !inRow && field.i18n === "duplicate";
+  const type = keepsOriginalType
+    ? field.type
+    : translatedType(field.type, copyDuplicates, inRow || field.multiple);
+  return { ...field, required: false, type };
+}
+
 // Resolve widget values first. Omitting a translation does not permit clearing a required value.
 export function translatedType(
   type: WidgetType,
@@ -86,14 +99,7 @@ export function translatedType(
       if (type.atomic) return type;
       const fields = type.fields
         .filter((field) => includeTranslatedField(field, copyDuplicates, inRow))
-        .map((field) => ({
-          ...field,
-          required: false,
-          type:
-            !inRow && field.i18n === "duplicate"
-              ? field.type
-              : translatedType(field.type, copyDuplicates, inRow || field.multiple),
-        }));
+        .map((field) => translateField(field, copyDuplicates, inRow));
       return { ...type, fields, emptyTranslation: fields.length === 0 };
     }
     case "relation":

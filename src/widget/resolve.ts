@@ -13,6 +13,19 @@ const stringWidget = (name: string, required = true): Widget => ({
   type: primitive("string"),
 });
 
+function isMultipleWidget(field: Field): boolean {
+  if (field.widget === "list") return true;
+  const supportsMultiple = field.widget === "select" || field.widget === "relation";
+  return supportsMultiple && Boolean(field.multiple);
+}
+
+function relationSingle(
+  field: Extract<Field, { widget: "relation" }>,
+): "required" | "optional" | undefined {
+  if (field.multiple) return undefined;
+  return field.required === false ? "optional" : "required";
+}
+
 export const resolveWidget =
   (options: MediaLibrarySettings = {}) =>
   (field: Field): Widget => {
@@ -27,10 +40,7 @@ export const resolveWidget =
     if (field.widget === "image" || field.widget === "file") {
       return { ...common, ...resolveMedia(field, options) };
     }
-    const multiple =
-      field.widget === "list" ||
-      ((field.widget === "select" || field.widget === "relation") && Boolean(field.multiple));
-    return { ...common, multiple, type: resolveType(field, options) };
+    return { ...common, multiple: isMultipleWidget(field), type: resolveType(field, options) };
   };
 
 export const resolveType = (field: Field, options: MediaLibrarySettings = {}): WidgetType => {
@@ -64,7 +74,7 @@ export const resolveType = (field: Field, options: MediaLibrarySettings = {}): W
     case "relation":
       return {
         kind: "relation",
-        single: field.multiple ? undefined : field.required === false ? "optional" : "required",
+        single: relationSingle(field),
         collection: field.collection,
         file: field.file,
         // The input type requires one key. The relation resolver validates YAML paths.
@@ -116,15 +126,21 @@ function resolveListType(field: ListField, options: MediaLibrarySettings): Widge
   return { kind: "typedList", typeKey, variants: field.types.map(resolveChild) };
 }
 
+function selectOptionValue(
+  option: SelectField["options"][number],
+  fieldName: string,
+  index: number,
+): string | number {
+  const value = typeof option === "object" ? option?.value : option;
+  if (typeof value === "string" || Number.isFinite(value)) return value;
+  throw new Error(
+    `Select field "${fieldName}" requires a string or finite number at options[${index}].`,
+  );
+}
+
 function resolveSelectType(field: SelectField): WidgetType {
-  const options = field.options.map((option, index) => {
-    const value = typeof option === "object" ? option?.value : option;
-    if (typeof value !== "string" && !Number.isFinite(value)) {
-      throw new Error(
-        `Select field "${field.name}" requires a string or finite number at options[${index}].`,
-      );
-    }
-    return value;
-  });
+  const options = field.options.map((option, index) =>
+    selectOptionValue(option, field.name, index),
+  );
   return { kind: "select", options, nullable: field.required === false || undefined };
 }

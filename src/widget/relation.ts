@@ -32,6 +32,13 @@ interface CachedResult {
   arrayDepth: number;
 }
 
+type ParsedRelation = PathFrame | CachedResult | Extract<TypeNode, { kind: "primitive" }>;
+
+const EMPTY_STRING_LITERAL: ResolvedType = { kind: "literal", value: "" };
+
+const primitiveAcceptsEmptyString = (type: ResolvedType): boolean =>
+  type.kind === "primitive" && (type.name === "any" || type.name === "string");
+
 function nonEmptyMembers(type: Extract<ResolvedType, { kind: "union" }>) {
   return type.members.filter(
     (member) =>
@@ -40,18 +47,26 @@ function nonEmptyMembers(type: Extract<ResolvedType, { kind: "union" }>) {
   );
 }
 
+function unwrapSingleNonEmptyMember(type: ResolvedType): ResolvedType {
+  if (type.kind !== "union") return type;
+  const members = nonEmptyMembers(type);
+  return members.length === 1 ? members[0] : type;
+}
+
 function callerValue(target: CachedResult, single: Relation["single"]): CachedResult {
   const { type, arrayDepth } = target;
   if (!single) return target;
-  if (single === "required" && (arrayDepth || type.kind !== "union")) return target;
-  if (!arrayDepth && type.kind === "primitive" && (type.name === "any" || type.name === "string"))
-    return target;
+  if (single === "required" && (arrayDepth > 0 || type.kind !== "union")) return target;
+  if (arrayDepth === 0 && primitiveAcceptsEmptyString(type)) return target;
 
   const members =
-    !arrayDepth && type.kind === "union" ? nonEmptyMembers(type) : [wrapArrays(type, arrayDepth)];
-  if (single === "optional") members.push({ kind: "literal", value: "" });
-  if (members.length !== 1)
+    arrayDepth === 0 && type.kind === "union"
+      ? nonEmptyMembers(type)
+      : [wrapArrays(type, arrayDepth)];
+  if (single === "optional") members.push(EMPTY_STRING_LITERAL);
+  if (members.length !== 1) {
     return { kind: "cached", type: { kind: "union", members }, arrayDepth: 0 };
+  }
 
   return { kind: "cached", ...unwrapArrays(members[0]) };
 }
@@ -103,20 +118,22 @@ function createPathStack() {
   };
 }
 
-function resolveTarget(
-  { collection, file, translated }: Relation,
-  { collectionNames, fileNames, localizedTargets }: RelationOptions,
-) {
-  const name =
-    file !== undefined
-      ? fileNames?.get(collection)?.get(file)
-      : collectionNames
-        ? collectionNames.get(collection)
-        : collection;
-  if (name === undefined) return;
+function resolveTargetName(
+  { collection, file }: Relation,
+  { collectionNames, fileNames }: RelationOptions,
+): string | undefined {
+  if (file !== undefined) return fileNames?.get(collection)?.get(file);
+  return collectionNames ? collectionNames.get(collection) : collection;
+}
+
+function resolveTarget(relation: Relation, options: RelationOptions): string | undefined {
+  const name = resolveTargetName(relation, options);
+  if (name === undefined) return undefined;
+
   // Look up an entry interface before indexing the path or consulting the cache.
-  const entries = localizedTargets?.get(name);
-  return entries ? (translated ? entries.translation : entries.default) : name;
+  const entries = options.localizedTargets?.get(name);
+  if (!entries) return name;
+  return relation.translated ? entries.translation : entries.default;
 }
 
 export const resolveRelations = (
@@ -136,10 +153,7 @@ export const resolveRelations = (
     return cache;
   }
 
-  function parseRelation(
-    relation: Relation,
-    outerArrayDepth: number,
-  ): PathFrame | CachedResult | Extract<TypeNode, { kind: "primitive" }> {
+  function parseRelation(relation: Relation, outerArrayDepth: number): ParsedRelation {
     const { collection, file, field } = relation;
     if (!collection || !field) {
       throw new Error(
@@ -169,10 +183,7 @@ export const resolveRelations = (
 
   function resolveProperty(path: PathFrame, type: ResolvedType, key: string): TypeNode {
     // A further path key can only refer to the populated object.
-    if (type.kind === "union") {
-      const members = nonEmptyMembers(type);
-      if (members.length === 1) type = members[0];
-    }
+    type = unwrapSingleNonEmptyMember(type);
     const parent = type.kind === "reference" ? type.name : path.interfaceName;
     // Keep the flattened name for later keys even if this property is missing.
     path.interfaceName = `${parent}${delimiter}${key}`;
@@ -218,7 +229,7 @@ export const resolveRelations = (
         paths.pop();
         ({ type, arrayDepth } = finishPath(path, type, arrayDepth));
       } else if (key.value === "*") {
-        if (arrayDepth) arrayDepth--;
+        if (arrayDepth > 0) arrayDepth -= 1;
         else type = wildcardItem(type);
       } else {
         arrayDepth = 0;
