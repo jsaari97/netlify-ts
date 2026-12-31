@@ -79,7 +79,8 @@ export const resolveType = (field: Field, options: ResolveOptions = {}): WidgetT
         single: field.multiple ? undefined : field.required === false ? "optional" : "required",
         collection: field.collection,
         file: field.file,
-        field: field.value_field,
+        // The input type requires one key. The relation resolver validates YAML paths.
+        field: (field.value_field ?? field.valueField)!,
       };
     case "hidden":
     default:

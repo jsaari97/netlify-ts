@@ -29,6 +29,10 @@ Fields with no `widget`, richtext fields, and UUID fields generate `string`. An 
 
 For front matter, the generator omits only the root `body` field. It keeps nested `body` fields and all `body` fields in JSON, YAML, and TOML data. The collection `format` takes precedence over the file path extension and the collection `extension`. The default is front matter.
 
+Use `value_field` and `search_fields` for relations. The generator also accepts the legacy keys `valueField` and `searchFields`. If both value keys are present, `value_field` takes precedence. Search keys have no effect on the generated type.
+
+A multiple relation to an optional numeric ID can contain an empty string, even when the relation is required. The generated type is `(number | "")[]`. The editor controls the minimum number of selections and their order.
+
 For a relation to a file collection, set `file` to the file entry name. For example, use `collection: settings`, `file: general`, and `value_field: authors.*.id`. If file interface names conflict, the generator adds the collection name as a prefix.
 
 # Installation

@@ -81,14 +81,14 @@ interface ObjectField extends BaseField {
   fields: Field[];
 }
 
-interface RelationField extends BaseField {
+type RelationField = BaseField & {
   widget: "relation";
   multiple?: boolean;
   collection: string;
   file?: string;
-  value_field: string;
   search_fields?: string[];
-}
+  searchFields?: string[];
+} & ({ value_field: string; valueField?: string } | { value_field?: string; valueField: string });
 
 interface RootField extends BaseField {
   widget: "root";

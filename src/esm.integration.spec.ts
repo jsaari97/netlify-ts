@@ -256,6 +256,92 @@ describe("ESM integration", () => {
     checkTypes(workdir);
   });
 
+  it("uses the same relation targets for current, legacy and mixed keys in YAML and TypeScript", () => {
+    const workdir = createWorkdir();
+    const relation = { widget: "relation", collection: "Entry" } as const;
+    const config = {
+      collections: [
+        {
+          name: "Entry",
+          fields: [
+            { name: "id", widget: "number", required: false },
+            { name: "title" },
+            {
+              ...relation,
+              name: "legacy",
+              valueField: "id",
+              searchFields: ["title"],
+              multiple: true,
+            },
+            {
+              ...relation,
+              name: "current",
+              value_field: "id",
+              search_fields: ["title"],
+              multiple: true,
+              required: false,
+            },
+            { ...relation, name: "mixed", valueField: "id", search_fields: ["title"] },
+            { ...relation, name: "chain", value_field: "legacy.*", searchFields: ["title"] },
+            {
+              ...relation,
+              name: "conflict",
+              value_field: "id",
+              valueField: "title",
+              search_fields: ["id"],
+              searchFields: ["title"],
+            },
+            { ...relation, name: "missing", valueField: "absent" },
+          ],
+        },
+      ],
+    } satisfies NetlifyCMSConfig;
+    const output = createNetlifyTypes(config);
+    const file = path.join(workdir, "config.yml");
+    writeFileSync(file, dump(config));
+    expect(createNetlifyTypes(file)).toBe(output);
+    expect(output).toContain('legacy: (number | "")[];');
+    expect(output).toContain('current?: (number | "")[];');
+    for (const name of ["mixed", "chain", "conflict"]) expect(output).toContain(name + ": number;");
+    expect(output).toContain("missing: any;");
+    writeFileSync(
+      path.join(workdir, "types.ts"),
+      output +
+        `
+      const saved: Pick<Entry,"legacy"|"current"> = {legacy:[12,""],current:[""]};
+      saved.legacy = [12];
+      saved.current = [];
+      // @ts-expect-error Numeric IDs cannot contain nonempty strings.
+      saved.legacy = ["12"];
+      // @ts-expect-error Optional relations still restrict the item type.
+      saved.current = [null];
+      // @ts-expect-error The current value key selects the numeric ID.
+      const wrong: Entry["conflict"] = "title";
+    `,
+    );
+    checkTypes(workdir);
+  });
+
+  it("requires a relation value key and reports a missing YAML key", () => {
+    const workdir = createWorkdir();
+    const config = {
+      collections: [
+        {
+          name: "Entry",
+          fields: [
+            // @ts-expect-error A search key cannot replace the value key.
+            { name: "link", widget: "relation", collection: "Entry", searchFields: ["title"] },
+          ],
+        },
+      ],
+    } satisfies NetlifyCMSConfig;
+    const file = path.join(workdir, "config.yml");
+    writeFileSync(file, dump(config));
+    expect(() => createNetlifyTypes(file)).toThrow(
+      'Invalid relation reference "Entry/undefined". Expected collection/field.',
+    );
+  });
+
   function checkTypes(workdir: string) {
     const compiler = runNode(
       [
