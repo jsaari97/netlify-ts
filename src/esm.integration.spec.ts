@@ -443,6 +443,54 @@ describe("ESM integration", () => {
     },
   );
 
+  it("requires each single-file locale and applies collection settings before file settings", () => {
+    const fields = localizedFields.slice(0, 4);
+    const override = {
+      structure: "single_file" as const,
+      locales: ["es", "fr"],
+      default_locale: "fr",
+    };
+    const output = localizedTypes(
+      {
+        i18n: { structure: "single_file", locales: ["de", "en", "pt-BR"], default_locale: "en" },
+        collections: [
+          { name: "Post", i18n: true, fields },
+          { name: "Folder", i18n: override, fields },
+          {
+            name: "Pages",
+            i18n: override,
+            files: [
+              { name: "About", i18n: { locales: ["it", "fi"], default_locale: "es" }, fields },
+              { name: "Home", i18n: true, fields },
+              { name: "Contact", i18n: false, fields },
+              { name: "Info", fields },
+            ],
+          },
+          { name: "Flat", i18n: false, files: [{ name: "Plain", i18n: true, fields }] },
+        ],
+      },
+      `
+      const original = {title:"Hello",subtitle:"World",id:11,internal:"draft"};
+      const post: Post = {en:original,de:{},"pt-BR":{title:"Olá"}};
+      // @ts-expect-error The de key is required even for an empty translation.
+      const missing: Post = {en:original,"pt-BR":{}};
+      // @ts-expect-error Default fields are required even when en is not first.
+      const incomplete: Post = {en:{},de:{},"pt-BR":{}};
+      const about: About = {fr:original,es:{title:"Hola",id:11}};
+      const folder: Folder = about;
+      const home: Home = about;
+      const contact: Contact = {fr:original,es:{title:"Hola"}};
+      const plain: Plain = original;
+      // @ts-expect-error The file does not enable duplicate fields.
+      contact.es.id = 11;
+      // @ts-expect-error An omitted file setting also disables duplicate fields.
+      const info: Info = {fr:original,es:{id:11}};
+    `,
+    );
+    expect(output).toContain('"pt-BR": Post_translation;');
+    expect(output).toContain("fr: About_default;");
+    expect(output).toContain("es: About_translation;");
+  });
   function checkTypes(workdir: string) {
     const compiler = runNode(
       [

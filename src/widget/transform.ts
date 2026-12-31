@@ -164,7 +164,7 @@ export const buildDefinitions = (collections: RootWidget[], options: NetlifyTsOp
   }
 
   for (const { root, name } of roots) {
-    if (!root.localization || root.localization.structure === "single_file") {
+    if (!root.localization) {
       addEntry(root, name);
       continue;
     }
@@ -173,6 +173,19 @@ export const buildDefinitions = (collections: RootWidget[], options: NetlifyTsOp
       translatedEntry(root, root.copyDuplicates ?? true),
       nameOf({ name: "translation" }, name),
     );
+    const { structure, locales, default_locale } = root.localization;
+    if (structure === "single_file") {
+      definitions.push({
+        kind: "interface",
+        name: name.value,
+        properties: locales.map((locale) => ({
+          name: locale,
+          required: true,
+          type: locale === default_locale ? original : translation,
+        })),
+      });
+      continue;
+    }
     definitions.push({
       kind: "alias",
       name: name.value,
