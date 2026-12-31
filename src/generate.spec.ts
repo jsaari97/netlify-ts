@@ -625,3 +625,27 @@ it.each([false, true])(
     });
   },
 );
+
+it.each([true, false])("follows an optional object relation (object first: %s)", (objectFirst) => {
+  const author: Field = {
+    name: "author",
+    widget: "relation",
+    collection: "people",
+    value_field: "*",
+    required: false,
+  };
+  const id: Field = {
+    name: "authorId",
+    widget: "relation",
+    collection: "posts",
+    value_field: "author.id",
+  };
+  const output = generateTypes({
+    collections: [
+      { name: "posts", fields: objectFirst ? [author, id] : [id, author] },
+      { name: "people", fields: [{ name: "id", widget: "number" }] },
+    ],
+  });
+  expect(output).toContain('author?: people | "";');
+  expect(output).toContain("authorId: number;");
+});

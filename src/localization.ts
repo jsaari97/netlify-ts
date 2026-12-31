@@ -1,5 +1,5 @@
 import type { WidgetType } from "./types/widgets.js";
-import type { Collection, Widget } from "./types.js";
+import type { Collection } from "./types.js";
 import type { LocalizationConfig } from "./types/config.js";
 
 export type Localization = Required<LocalizationConfig>;
@@ -46,45 +46,45 @@ export function collectionLocalization(collection: Collection, global?: Localiza
 }
 
 // Resolve widget values first. Omitting a translation does not permit clearing a required value.
-export function translatedEntry(entry: Widget, copyDuplicates: boolean): Widget {
-  if (entry.type.kind !== "fields") throw new Error("Expected an object for a localized entry.");
-  function translate(type: WidgetType, inRow: boolean): WidgetType {
-    switch (type.kind) {
-      case "fields": {
-        if (type.atomic) return type;
-        const fields = type.fields
-          .filter(
-            ({ i18n }) =>
-              inRow ||
-              i18n === true ||
-              i18n === "translate" ||
-              (copyDuplicates && i18n === "duplicate"),
-          )
-          .map((field) => ({
-            ...field,
-            required: false,
-            type:
-              !inRow && field.i18n === "duplicate"
-                ? field.type
-                : translate(field.type, inRow || field.multiple),
-          }));
-        return { ...type, fields };
-      }
-      case "relation":
-        return { ...type, translated: true };
-      case "widget":
-        return { ...type, type: translate(type.type, true) };
-      case "typedList":
-        return {
-          ...type,
-          variants: type.variants.map((variant) => ({
-            ...variant,
-            type: translate(variant.type, true),
-          })),
-        };
-      default:
-        return type;
+export function translatedType(
+  type: WidgetType,
+  copyDuplicates: boolean,
+  inRow = false,
+): WidgetType {
+  switch (type.kind) {
+    case "fields": {
+      if (type.atomic) return type;
+      const fields = type.fields
+        .filter(
+          ({ i18n }) =>
+            inRow ||
+            i18n === true ||
+            i18n === "translate" ||
+            (copyDuplicates && i18n === "duplicate"),
+        )
+        .map((field) => ({
+          ...field,
+          required: false,
+          type:
+            !inRow && field.i18n === "duplicate"
+              ? field.type
+              : translatedType(field.type, copyDuplicates, inRow || field.multiple),
+        }));
+      return { ...type, fields, emptyTranslation: fields.length === 0 };
     }
+    case "relation":
+      return { ...type, translated: true };
+    case "widget":
+      return { ...type, type: translatedType(type.type, copyDuplicates, true) };
+    case "typedList":
+      return {
+        ...type,
+        variants: type.variants.map((variant) => ({
+          ...variant,
+          type: translatedType(variant.type, copyDuplicates, true),
+        })),
+      };
+    default:
+      return type;
   }
-  return { ...entry, type: translate(entry.type, false) };
 }

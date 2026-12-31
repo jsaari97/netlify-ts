@@ -1,5 +1,5 @@
 import { dump } from "js-yaml";
-import type { NetlifyCMSConfig } from "./types.js";
+import type { Field, NetlifyCMSConfig } from "./types.js";
 import { render } from "./render.js";
 import { resolveRelations } from "./widget/relation.js";
 import createNetlifyTypes from "./index.js";
@@ -212,20 +212,19 @@ describe("ESM integration", () => {
         },
       ],
     } satisfies NetlifyCMSConfig;
-    const output = createNetlifyTypes(config);
-    const file = path.join(workdir, "config.yml");
-    writeFileSync(file, dump(config));
-    expect(createNetlifyTypes(file)).toBe(output);
+    const output = equivalentTypes(workdir, config);
     expect(output).toContain('quoted: number | "42";');
     expect(output).toContain("metadata?: any;");
     expect(output).toContain("lang?: string;");
     expect(output).toContain("language?: string;");
     expect(output).toContain("rows?: (Entry_rows_item_options[] | null)[];");
     writeFileSync(
-      file,
+      path.join(workdir, "custom.yml"),
       "collections: [{name: Entry, fields: [{name: custom, widget: unknown}, {name: title}]}]",
     );
-    expect(createNetlifyTypes(file)).toContain("custom: any;\n  title: string;");
+    expect(createNetlifyTypes(path.join(workdir, "custom.yml"))).toContain(
+      "custom: any;\n  title: string;",
+    );
     writeFileSync(
       path.join(workdir, "types.ts"),
       output +
@@ -292,14 +291,13 @@ describe("ESM integration", () => {
               searchFields: ["title"],
             },
             { ...relation, name: "missing", valueField: "absent" },
+            { ...relation, name: "parent", value_field: "*", required: false },
+            { ...relation, name: "parentId", value_field: "parent.id" },
           ],
         },
       ],
     } satisfies NetlifyCMSConfig;
-    const output = createNetlifyTypes(config);
-    const file = path.join(workdir, "config.yml");
-    writeFileSync(file, dump(config));
-    expect(createNetlifyTypes(file)).toBe(output);
+    const output = equivalentTypes(workdir, config);
     expect(output).toContain('legacy: (number | "")[];');
     expect(output).toContain('current?: (number | "")[];');
     for (const name of ["mixed", "chain", "conflict"]) expect(output).toContain(name + ": number;");
@@ -317,6 +315,8 @@ describe("ESM integration", () => {
       saved.current = [null];
       // @ts-expect-error The current value key selects the numeric ID.
       const wrong: Entry["conflict"] = "title";
+      // @ts-expect-error An optional parent still has a numeric ID.
+      const wrongId: Entry["parentId"] = "12";
     `,
     );
     checkTypes(workdir);
@@ -344,7 +344,6 @@ describe("ESM integration", () => {
 
   it("checks saved Cloudinary image and file values for the Choose control", () => {
     const workdir = createWorkdir();
-    const file = path.join(workdir, "config.yml");
     const cases = [
       // Global multiple, field multiple, saved as an array.
       [false, undefined, false],
@@ -371,9 +370,7 @@ describe("ESM integration", () => {
         media_library: { name: "cloudinary", config: { multiple: global } },
         collections: [{ name: "Entry", fields }],
       };
-      const output = createNetlifyTypes(config);
-      writeFileSync(file, dump(config));
-      expect(createNetlifyTypes(file)).toBe(output);
+      const output = equivalentTypes(workdir, config);
       for (const { name, required } of fields) {
         const type = !array ? "string" : required ? "string[]" : 'string[] | ""';
         expect(output).toContain(`${name}${required ? "" : "?"}: ${type};`);
@@ -400,12 +397,17 @@ describe("ESM integration", () => {
     checkTypes(workdir);
   });
 
-  function localizedTypes(config: NetlifyCMSConfig, assignments: string) {
-    const workdir = createWorkdir();
+  function equivalentTypes(workdir: string, config: NetlifyCMSConfig) {
     const file = path.join(workdir, "config.yml");
     writeFileSync(file, dump(config));
     const output = createNetlifyTypes(config);
     expect(createNetlifyTypes(file)).toBe(output);
+    return output;
+  }
+
+  function compileConfig(config: NetlifyCMSConfig, assignments: string) {
+    const workdir = createWorkdir();
+    const output = equivalentTypes(workdir, config);
     writeFileSync(path.join(workdir, "types.ts"), output + assignments);
     checkTypes(workdir);
     return output;
@@ -417,12 +419,12 @@ describe("ESM integration", () => {
     { name: "id", widget: "number", i18n: "duplicate" },
     { name: "internal", i18n: "none" },
     { name: "body", widget: "markdown", i18n: true },
-  ] satisfies import("./types.js").Field[];
+  ] satisfies Field[];
 
   it.each(["multiple_files", "multiple_folders"] as const)(
     "exports distinct entries for %s",
     (structure) => {
-      const output = localizedTypes(
+      const output = compileConfig(
         {
           i18n: { structure, locales: ["en", "de"] },
           collections: [{ name: "Post", i18n: true, fields: localizedFields }],
@@ -450,7 +452,7 @@ describe("ESM integration", () => {
       locales: ["es", "fr"],
       default_locale: "fr",
     };
-    const output = localizedTypes(
+    const output = compileConfig(
       {
         i18n: { structure: "single_file", locales: ["de", "en", "pt-BR"], default_locale: "en" },
         collections: [
@@ -496,8 +498,8 @@ describe("ESM integration", () => {
       { name: "translated", i18n: true },
       { name: "copied", widget: "number", i18n: "duplicate" },
       { name: "local", widget: "number", i18n: "none" },
-    ] satisfies import("./types.js").Field[];
-    const output = localizedTypes(
+    ] satisfies Field[];
+    const output = compileConfig(
       {
         i18n: { locales: ["en", "de"], structure: "single_file" },
         collections: [
@@ -551,7 +553,7 @@ describe("ESM integration", () => {
         { ...author, name: "id", value_field: "id" },
         { ...author, name: "record", value_field: "*" },
       ];
-      const output = localizedTypes(
+      const output = compileConfig(
         {
           i18n: { structure, locales: ["en", "pt-BR"] },
           collections: [
@@ -574,6 +576,34 @@ describe("ESM integration", () => {
       expect(output).toContain("record?: Authors_translation;");
     },
   );
+  it("accepts only empty objects for translations with no available fields", () => {
+    const fields: Field[] = [{ name: "id", widget: "number", i18n: "none" }];
+    const output = compileConfig(
+      {
+        i18n: { locales: ["en", "de"], structure: "single_file" },
+        collections: [
+          { name: "Post", i18n: true, fields },
+          {
+            name: "Nested",
+            i18n: true,
+            fields: [{ name: "details", widget: "object", i18n: true, fields }],
+          },
+          { name: "Unchanged", fields: [] },
+        ],
+      },
+      `
+      const saved: Post = {en:{id:11},de:{}};
+      // @ts-expect-error A locale requires an object.
+      saved.de = 42;
+      // @ts-expect-error The ID exists only in the default locale.
+      saved.de = {id:11};
+      const nested: Nested_translation = {details:{}};
+      // @ts-expect-error Nested objects also exclude fields marked none.
+      nested.details = {id:11};
+    `,
+    );
+    expect(output).toContain("export interface Unchanged {}");
+  });
   function checkTypes(workdir: string) {
     const compiler = runNode(
       [

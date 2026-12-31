@@ -1,13 +1,9 @@
 import type { Field } from "./fields.js";
-import type { PrimitiveName, Relation, ResolvedType } from "./definitions.js";
-
-export interface PrimitiveType {
-  kind: "primitive";
-  name: PrimitiveName;
-}
+import type { Relation, ResolvedType } from "./definitions.js";
 
 export interface FieldsType {
   atomic?: boolean;
+  emptyTranslation?: boolean;
   kind: "fields";
   fields: Widget[];
 }
@@ -25,8 +21,7 @@ export interface TypedList {
 }
 
 export type WidgetType =
-  | Extract<ResolvedType, { kind: "union" }>
-  | PrimitiveType
+  | Extract<ResolvedType, { kind: "primitive" | "union" }>
   | Relation
   | Widget
   | FieldsType

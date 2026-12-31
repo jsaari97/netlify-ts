@@ -39,11 +39,11 @@ export const generateTypes = (config: NetlifyCMSConfig, options: NetlifyTsOption
   const widgets = config.collections.flatMap((collection) => {
     const localization = collectionLocalization(collection, config.i18n);
     return normalizeCollection(collection, localization?.structure === "single_file").map(
-      (root, index) => ({
+      (root) => ({
         ...resolve(root),
         fileCollection: root.fileCollection,
         localization,
-        copyDuplicates: !Array.isArray(collection.files) || Boolean(collection.files[index].i18n),
+        copyDuplicates: root.fileCollection === undefined || Boolean(root.i18n),
       }),
     );
   });

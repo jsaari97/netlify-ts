@@ -1,7 +1,7 @@
 import { resolveWidget } from "./widget.js";
 import { expect, it } from "vitest";
 import { generateTypes } from "./generate.js";
-import { collectionLocalization, translatedEntry } from "./localization.js";
+import { collectionLocalization, translatedType } from "./localization.js";
 
 const i18n = {
   locales: ["en", "pt-BR"],
@@ -83,8 +83,8 @@ it.each([true, false])(
         { name: "rating", widget: "number", i18n: "translate" },
       ],
     });
-    const translation = translatedEntry(entry, copy);
-    expect(translation.type).toMatchObject({
+    const translation = translatedType(entry.type, copy);
+    expect(translation).toMatchObject({
       fields: [
         { name: "title", required: false },
         ...(copy

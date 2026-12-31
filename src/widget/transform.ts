@@ -1,4 +1,4 @@
-import { translatedEntry, type Localization } from "../localization.js";
+import { translatedType, type Localization } from "../localization.js";
 import { wrapArrays } from "./array.js";
 import type { SelectType, TypedList, Widget, WidgetType } from "../types/widgets.js";
 import { createNaming, type GeneratedName } from "./naming.js";
@@ -104,15 +104,9 @@ export const buildDefinitions = (collections: RootWidget[], options: NetlifyTsOp
     name: GeneratedName,
   ): TypeNode {
     switch (value.kind) {
-      case "primitive":
-        return { kind: "primitive", name: value.name };
       case "fields":
-        definitions.push({
-          kind: "interface",
-          name: name.value,
-          properties: buildProperties(value, name),
-        });
-        return { kind: "reference", name: name.value };
+        return addInterface(value, name);
+      case "primitive":
       case "union":
       case "relation":
         return value;
@@ -156,23 +150,24 @@ export const buildDefinitions = (collections: RootWidget[], options: NetlifyTsOp
 
   const { roots, collectionNames, fileNames } = resolveRootNames(collections, nameOf);
   const localizedTargets = new Map<string, { default: string; translation: string }>();
-  function addEntry(root: Widget, name: GeneratedName): Reference {
+  function addInterface(value: WidgetType, name: GeneratedName): Reference {
     definitions.push({
       kind: "interface",
       name: name.value,
-      properties: buildProperties(root.type, name),
+      properties: buildProperties(value, name),
+      emptyTranslation: value.kind === "fields" && value.emptyTranslation,
     });
     return { kind: "reference", name: name.value };
   }
 
   for (const { root, name } of roots) {
     if (!root.localization) {
-      addEntry(root, name);
+      addInterface(root.type, name);
       continue;
     }
-    const original = addEntry(root, nameOf({ name: "default" }, name));
-    const translation = addEntry(
-      translatedEntry(root, root.copyDuplicates ?? true),
+    const original = addInterface(root.type, nameOf({ name: "default" }, name));
+    const translation = addInterface(
+      translatedType(root.type, root.copyDuplicates ?? true),
       nameOf({ name: "translation" }, name),
     );
     localizedTargets.set(name.value, { default: original.name, translation: translation.name });

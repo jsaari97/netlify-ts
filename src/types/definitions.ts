@@ -30,6 +30,7 @@ export interface Property<T extends TypeNode = TypeNode> {
 
 export interface InterfaceDefinition<T extends TypeNode = TypeNode> {
   kind: "interface";
+  emptyTranslation?: boolean;
   name: string;
   properties: Property<T>[];
 }

@@ -28,7 +28,10 @@ export const renderDefinition = (definition: ResolvedDefinition): string => {
     return `export type ${definition.name} = ${renderType(definition.type)};`;
   }
 
-  const fields = definition.properties.map(renderProperty);
+  // An empty TypeScript interface also accepts primitives and default-only fields.
+  const fields = definition.emptyTranslation
+    ? ["[key: string]: never;"]
+    : definition.properties.map(renderProperty);
   const body = fields.length ? `\n  ${fields.join("\n  ")}\n` : "";
   return `export interface ${definition.name} {${body}}`;
 };

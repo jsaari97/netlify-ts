@@ -32,6 +32,14 @@ interface CachedResult {
   arrayDepth: number;
 }
 
+function nonEmptyMembers(type: Extract<ResolvedType, { kind: "union" }>) {
+  return type.members.filter(
+    (member) =>
+      !(member.kind === "primitive" && member.name === "null") &&
+      !(member.kind === "literal" && member.value === ""),
+  );
+}
+
 function callerValue(target: CachedResult, single: Relation["single"]): CachedResult {
   const { type, arrayDepth } = target;
   if (!single) return target;
@@ -39,13 +47,8 @@ function callerValue(target: CachedResult, single: Relation["single"]): CachedRe
   if (!arrayDepth && type.kind === "primitive" && (type.name === "any" || type.name === "string"))
     return target;
 
-  const members = (
-    !arrayDepth && type.kind === "union" ? type.members : [wrapArrays(type, arrayDepth)]
-  ).filter(
-    (member) =>
-      !(member.kind === "primitive" && member.name === "null") &&
-      !(member.kind === "literal" && member.value === ""),
-  );
+  const members =
+    !arrayDepth && type.kind === "union" ? nonEmptyMembers(type) : [wrapArrays(type, arrayDepth)];
   if (single === "optional") members.push({ kind: "literal", value: "" });
   if (members.length !== 1)
     return { kind: "cached", type: { kind: "union", members }, arrayDepth: 0 };
@@ -152,6 +155,11 @@ export const resolveRelations = (
   }
 
   function resolveProperty(path: PathFrame, type: ResolvedType, key: string): TypeNode {
+    // A further path key can only refer to the populated object.
+    if (type.kind === "union") {
+      const members = nonEmptyMembers(type);
+      if (members.length === 1) type = members[0];
+    }
     const parent = type.kind === "reference" ? type.name : path.interfaceName;
     // Keep the flattened name for later keys even if this property is missing.
     path.interfaceName = `${parent}${delimiter}${key}`;
