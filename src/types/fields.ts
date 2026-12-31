@@ -1,10 +1,15 @@
+import type { LocalizationConfig } from "./config.js";
 import type { MediaLibraryConfig } from "./media-library.js";
 
-interface BaseField {
+interface NamedField {
   name: string;
   required?: boolean;
   label?: string;
   label_singular?: string;
+}
+
+interface BaseField extends NamedField {
+  i18n?: boolean | "translate" | "duplicate" | "none";
 }
 
 interface MediaLibraryField {
@@ -109,14 +114,16 @@ export type Field =
   | RelationField
   | RootField;
 
-interface CollectionBase extends BaseField {
+interface CollectionBase extends NamedField {
+  i18n?: boolean | Partial<LocalizationConfig>;
   format?: string;
   extension?: string;
   /** Normalization adds widget: "root". Accepted for backwards compatibility. */
   widget?: "root";
 }
 
-interface FileEntry extends BaseField {
+interface FileEntry extends NamedField {
+  i18n?: boolean | Partial<LocalizationConfig>;
   file?: string;
   /** Normalization adds widget: "root". */
   widget?: "root";
