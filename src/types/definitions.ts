@@ -10,7 +10,7 @@ export interface Relation {
 }
 
 export type Reference = { kind: "reference"; name: string };
-export type Literal = { kind: "literal"; value: string | number };
+type Literal = { kind: "literal"; value: string | number };
 
 // Union members are already resolved. Relations can target the entire union.
 type ValueType =

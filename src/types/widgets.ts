@@ -1,7 +1,7 @@
 import type { Field } from "./fields.js";
 import type { Relation, ResolvedType } from "./definitions.js";
 
-export interface FieldsType {
+interface FieldsType {
   atomic?: boolean;
   emptyTranslation?: boolean;
   kind: "fields";

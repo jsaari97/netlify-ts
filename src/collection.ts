@@ -1,16 +1,14 @@
 import type { Field } from "./types.js";
 
 type UnknownRecord = Record<string, unknown>;
+type NamedRecord = UnknownRecord & { name: string };
 
 const isRecord = (value: unknown): value is UnknownRecord =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 
 const isArray = (value: unknown): value is unknown[] => Array.isArray(value);
 
-function assertNamedRecord(
-  value: unknown,
-  message: string,
-): asserts value is UnknownRecord & { name: string } {
+function assertNamedRecord(value: unknown, message: string): asserts value is NamedRecord {
   if (!isRecord(value) || typeof value.name !== "string") {
     throw new Error(message);
   }
@@ -52,8 +50,7 @@ function usesFrontMatter(collection: UnknownRecord, file?: unknown): boolean {
 }
 
 const toRootField = (
-  record: UnknownRecord,
-  name: string,
+  record: NamedRecord,
   context: string,
   frontMatter: boolean,
   fileCollection?: string,
@@ -70,8 +67,8 @@ const toRootField = (
 
   return {
     ...record,
+    name: record.name,
     fileCollection,
-    name,
     widget: "root",
     fields: frontMatter ? fields.filter((field) => field.name !== "body") : fields,
   };
@@ -79,17 +76,15 @@ const toRootField = (
 
 const normalizeFileEntry = (
   file: unknown,
-  collectionName: string,
-  collection: UnknownRecord,
+  collection: NamedRecord,
   singleFile: boolean,
 ): NormalizedRoot => {
+  const collectionName = collection.name;
   assertNamedRecord(file, `File in collection "${collectionName}" must have a name string.`);
 
-  const fileName = file.name;
-  const context = `File "${fileName}" in collection "${collectionName}"`;
+  const context = `File "${file.name}" in collection "${collectionName}"`;
   return toRootField(
     file,
-    fileName,
     context,
     !singleFile && usesFrontMatter(collection, file.file),
     collectionName,
@@ -99,18 +94,14 @@ const normalizeFileEntry = (
 export const normalizeCollection = (collection: unknown, singleFile = false): NormalizedRoot[] => {
   assertNamedRecord(collection, "Collection must have a name string.");
 
-  const collectionName = collection.name;
   if (isArray(collection.files)) {
-    return collection.files.map((file) =>
-      normalizeFileEntry(file, collectionName, collection, singleFile),
-    );
+    return collection.files.map((file) => normalizeFileEntry(file, collection, singleFile));
   }
 
   return [
     toRootField(
       collection,
-      collectionName,
-      `Collection "${collectionName}"`,
+      `Collection "${collection.name}"`,
       !singleFile && usesFrontMatter(collection),
     ),
   ];

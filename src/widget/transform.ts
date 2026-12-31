@@ -12,12 +12,9 @@ import type {
 } from "../types/definitions.js";
 import type { NetlifyTsOptions } from "../types.js";
 
-const isNestedWidget = (value: WidgetType): value is Widget => value.kind === "widget";
-
 type RootWidget = Widget & {
   fileCollection?: string;
   localization?: Localization;
-  copyDuplicates?: boolean;
 };
 
 type NameOf = ReturnType<typeof createNaming>["nameOf"];
@@ -135,7 +132,7 @@ export const buildDefinitions = (collections: RootWidget[], options: NetlifyTsOp
     let dimensions = 0;
 
     // A single-field list uses the outer property name and the innermost item type.
-    while (isNestedWidget(item.type)) {
+    while (item.type.kind === "widget") {
       if (item.multiple) dimensions++;
       item = item.type;
       name = nameOf(item, name);
@@ -179,9 +176,10 @@ export const buildDefinitions = (collections: RootWidget[], options: NetlifyTsOp
   }
 
   function addLocalizedEntry(root: RootWidget, name: GeneratedName, settings: Localization) {
+    const copyDuplicates = root.fileCollection === undefined || Boolean(root.i18n);
     const original = addInterface(root.type, nameOf({ name: "default" }, name));
     const translation = addInterface(
-      translatedType(root.type, root.copyDuplicates ?? true),
+      translatedType(root.type, copyDuplicates),
       nameOf({ name: "translation" }, name),
     );
     localizedTargets.set(name.value, { default: original.name, translation: translation.name });

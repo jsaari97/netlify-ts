@@ -53,7 +53,6 @@ export const generateTypes = (config: NetlifyCMSConfig, options: NetlifyTsOption
         ...resolve(root),
         fileCollection: root.fileCollection,
         localization,
-        copyDuplicates: root.fileCollection === undefined || Boolean(root.i18n),
       }),
     );
   });

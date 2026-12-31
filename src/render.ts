@@ -22,7 +22,7 @@ export const renderType = (type: ResolvedType): string => {
 const renderPropertyKey = (name: string): string =>
   /^[a-zA-Z_$][\w$]*$/.test(name) ? name : JSON.stringify(name);
 
-export const renderProperty = ({ name, required, type }: Property<ResolvedType>): string => {
+const renderProperty = ({ name, required, type }: Property<ResolvedType>): string => {
   return `${renderPropertyKey(name)}${required ? "" : "?"}: ${renderType(type)};`;
 };
 
