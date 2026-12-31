@@ -35,6 +35,14 @@ A multiple relation to an optional numeric ID can contain an empty string, even 
 
 For a relation to a file collection, set `file` to the file entry name. For example, use `collection: settings`, `file: general`, and `value_field: authors.*.id`. If file interface names conflict, the generator adds the collection name as a prefix.
 
+### Cloudinary images and files
+
+For the **Choose** control, the generator uses `string[]` if `media_library.config.multiple` is true in the global settings or the field settings. A field setting of false does not cancel a global setting of true. In this case, the editor permits one selection and saves it in an array. With neither setting enabled, the generator uses `string`.
+
+For optional array fields, **Remove all** saves `""`. The generated type is `string[] | ""`. The field setting `allow_multiple` has no effect on the saved type.
+
+The tests used Decap CMS 3.20.0 with a simulated Cloudinary library. They did not cover a live Cloudinary account or manual URL input.
+
 # Installation
 
 This package requires Node.js 22.12 or later. Use Node.js 24 for development.

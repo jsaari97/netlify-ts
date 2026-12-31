@@ -45,3 +45,25 @@ describe("Media library configuration", () => {
     expect(types).toContain("photos: string[];");
   });
 });
+
+it("keeps global multiple and Cloudinary removal behavior out of other providers", () => {
+  const output = createNetlifyTypes({
+    media_library: { name: "other", config: { multiple: true } },
+    collections: [
+      {
+        name: "Entry",
+        fields: [
+          { name: "image", widget: "image" },
+          {
+            name: "files",
+            widget: "file",
+            required: false,
+            media_library: { config: { multiple: true } },
+          },
+        ],
+      },
+    ],
+  });
+  expect(output).toContain("image: string;");
+  expect(output).toContain("files?: string[];");
+});

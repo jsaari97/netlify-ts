@@ -342,6 +342,64 @@ describe("ESM integration", () => {
     );
   });
 
+  it("checks saved Cloudinary image and file values for the Choose control", () => {
+    const workdir = createWorkdir();
+    const file = path.join(workdir, "config.yml");
+    const cases = [
+      // Global multiple, field multiple, saved as an array.
+      [false, undefined, false],
+      [false, false, false],
+      [false, true, true],
+      [undefined, true, true],
+      [true, undefined, true],
+      [true, true, true],
+      [true, false, true],
+    ] as const;
+    for (const [global, local, array] of cases) {
+      const fields = (["image", "file"] as const).flatMap((widget) =>
+        [undefined, false, true].flatMap((allow_multiple, index) =>
+          [true, false].map((required) => ({
+            name: widget + index + (required ? "" : "Optional"),
+            widget,
+            required,
+            allow_multiple,
+            media_library: local === undefined ? undefined : { config: { multiple: local } },
+          })),
+        ),
+      );
+      const config = {
+        media_library: { name: "cloudinary", config: { multiple: global } },
+        collections: [{ name: "Entry", fields }],
+      };
+      const output = createNetlifyTypes(config);
+      writeFileSync(file, dump(config));
+      expect(createNetlifyTypes(file)).toBe(output);
+      for (const { name, required } of fields) {
+        const type = !array ? "string" : required ? "string[]" : 'string[] | ""';
+        expect(output).toContain(`${name}${required ? "" : "?"}: ${type};`);
+      }
+      if (global === false && local === true) {
+        writeFileSync(
+          path.join(workdir, "types.ts"),
+          output +
+            `
+          const saved: Pick<Entry,"image0"|"file1"|"image2Optional"|"file0Optional"> = {
+            image0:["one.jpg"],file1:["one.pdf","two.pdf"],image2Optional:"",file0Optional:""
+          };
+          saved.file0Optional = ["one.pdf"];
+          // @ts-expect-error Even one selected image is saved in an array.
+          saved.image0 = "one.jpg";
+          // @ts-expect-error Only the empty string can replace an optional array.
+          saved.file0Optional = "one.pdf";
+          // @ts-expect-error A required field cannot be cleared.
+          saved.file1 = "";
+        `,
+        );
+      }
+    }
+    checkTypes(workdir);
+  });
+
   function checkTypes(workdir: string) {
     const compiler = runNode(
       [

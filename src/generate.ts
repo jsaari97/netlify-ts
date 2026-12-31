@@ -1,7 +1,7 @@
 import type { Definition } from "./types/definitions.js";
 import { normalizeCollection } from "./collection.js";
 import { DEFAULT_DELIMITER } from "./constants.js";
-import { hasExternalMediaLibrary } from "./media-library.js";
+import { mediaLibrarySettings } from "./media-library.js";
 import { render } from "./render.js";
 import type { NetlifyCMSConfig, NetlifyTsOptions } from "./types.js";
 import { validateDelimiter } from "./widget/naming.js";
@@ -33,7 +33,7 @@ export const generateTypes = (config: NetlifyCMSConfig, options: NetlifyTsOption
   const delimiter = options.delimiter ?? DEFAULT_DELIMITER;
   validateDelimiter(delimiter);
 
-  const resolve = resolveWidget({ externalMediaLibrary: hasExternalMediaLibrary(config) });
+  const resolve = resolveWidget(mediaLibrarySettings(config));
   const widgets = config.collections
     .flatMap(normalizeCollection)
     .map((root) => ({ ...resolve(root), fileCollection: root.fileCollection }));

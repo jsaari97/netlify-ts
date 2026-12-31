@@ -1,10 +1,7 @@
 import type { PrimitiveName, ResolvedType } from "../types/definitions.js";
 import type { Field } from "../types.js";
 import type { Widget, WidgetType } from "../types/widgets.js";
-
-interface ResolveOptions {
-  externalMediaLibrary?: boolean;
-}
+import type { MediaLibrarySettings } from "../media-library.js";
 
 const primitive = (name: PrimitiveName): WidgetType => ({ kind: "primitive", name });
 
@@ -16,7 +13,7 @@ const stringWidget = (name: string, required = true): Widget => ({
   type: primitive("string"),
 });
 
-const isMultiple = (field: Field, options: ResolveOptions): boolean => {
+const isMultiple = (field: Field, options: MediaLibrarySettings): boolean => {
   switch (field.widget) {
     case "list":
       return true;
@@ -25,27 +22,45 @@ const isMultiple = (field: Field, options: ResolveOptions): boolean => {
       return Boolean(field.multiple);
     case "file":
     case "image":
-      return Boolean(options.externalMediaLibrary && field.media_library?.config?.multiple);
+      return Boolean(
+        (options.provider === "cloudinary" && options.multiple) ||
+        (options.provider && field.media_library?.config?.multiple),
+      );
     default:
       return false;
   }
 };
 
 export const resolveWidget =
-  (options: ResolveOptions = {}) =>
+  (options: MediaLibrarySettings = {}) =>
   (field: Field): Widget => {
+    const multiple = isMultiple(field, options);
+    const removable =
+      multiple &&
+      field.required === false &&
+      options.provider === "cloudinary" &&
+      (field.widget === "image" || field.widget === "file");
     return {
       kind: "widget",
       name: field.name,
       required: field.widget !== "hidden" && field.required !== false,
       label: field.label,
       singularLabel: field.label_singular,
-      multiple: isMultiple(field, options),
-      type: resolveType(field, options),
+      // Remove all clears the entire array. An enclosing list adds its own dimension.
+      multiple: multiple && !removable,
+      type: removable
+        ? {
+            kind: "union",
+            members: [
+              { kind: "array", item: { kind: "primitive", name: "string" } },
+              { kind: "literal", value: "" },
+            ],
+          }
+        : resolveType(field, options),
     };
   };
 
-export const resolveType = (field: Field, options: ResolveOptions = {}): WidgetType => {
+export const resolveType = (field: Field, options: MediaLibrarySettings = {}): WidgetType => {
   switch (field.widget) {
     case undefined:
     case "richtext":
@@ -109,7 +124,7 @@ function resolveCodeType(field: CodeField): WidgetType {
   return { kind: "fields", fields: [stringWidget(code), stringWidget(lang, false)] };
 }
 
-function resolveListType(field: ListField, options: ResolveOptions): WidgetType {
+function resolveListType(field: ListField, options: MediaLibrarySettings): WidgetType {
   const resolveChild = resolveWidget(options);
   if (field.field) return resolveChild(field.field);
   if (field.fields?.length) {

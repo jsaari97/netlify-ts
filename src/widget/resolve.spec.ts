@@ -34,7 +34,7 @@ describe("Resolve widget shape", () => {
 
     it('should be true if "image" widget with external media library', () => {
       expect(
-        resolveWidget({ externalMediaLibrary: true })({
+        resolveWidget({ provider: "test" })({
           name: "name",
           widget: "image",
           media_library: { config: { multiple: true } },
@@ -44,7 +44,7 @@ describe("Resolve widget shape", () => {
 
     it('should be true if "file" widget with external media library', () => {
       expect(
-        resolveWidget({ externalMediaLibrary: true })({
+        resolveWidget({ provider: "test" })({
           name: "name",
           widget: "file",
           media_library: { config: { multiple: true } },
@@ -54,7 +54,7 @@ describe("Resolve widget shape", () => {
 
     it('should be false if "file" widget without external media library', () => {
       expect(
-        resolveWidget({ externalMediaLibrary: false })({
+        resolveWidget()({
           name: "name",
           widget: "file",
           media_library: { config: { multiple: true } },
@@ -64,7 +64,7 @@ describe("Resolve widget shape", () => {
 
     it('should be false if "file" widget with external media library but no "multiple" config', () => {
       expect(
-        resolveWidget({ externalMediaLibrary: true })({
+        resolveWidget({ provider: "test" })({
           name: "name",
           widget: "file",
         }).multiple,
