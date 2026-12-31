@@ -1,4 +1,4 @@
-export type PrimitiveName = "string" | "number" | "boolean" | "any";
+export type PrimitiveName = "string" | "number" | "boolean" | "any" | "null";
 
 export interface Relation {
   kind: "relation";
@@ -10,12 +10,12 @@ export interface Relation {
 export type Reference = { kind: "reference"; name: string };
 export type Literal = { kind: "literal"; value: string | number };
 
-// Select aliases contain literals. Typed lists contain references to variant interfaces.
+// Union members are already resolved. Relations can target the entire union.
 type ValueType =
   | { kind: "primitive"; name: PrimitiveName }
   | Reference
   | Literal
-  | { kind: "union"; members: (Literal | Reference)[] };
+  | { kind: "union"; members: ResolvedType[] };
 
 export type TypeNode = ValueType | Relation | { kind: "array"; item: TypeNode };
 export type ResolvedType = ValueType | { kind: "array"; item: ResolvedType };

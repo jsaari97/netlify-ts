@@ -1,3 +1,5 @@
+import { render } from "./render.js";
+import { resolveRelations } from "./widget/relation.js";
 import createNetlifyTypes from "./index.js";
 import { beforeAll, describe, expect, it, onTestFinished } from "vitest";
 import { spawnSync } from "node:child_process";
@@ -80,6 +82,85 @@ describe("ESM integration", () => {
       createNetlifyTypes(configPath),
     );
 
+    checkTypes(workdir);
+  });
+
+  it("preserves union and array boundaries through relation resolution", () => {
+    const workdir = createWorkdir();
+    const text = { kind: "primitive", name: "string" } as const;
+    const output = render(
+      resolveRelations([
+        { kind: "alias", name: "Option", type: { kind: "literal", value: "yes" } },
+        {
+          kind: "interface",
+          name: "Entry",
+          properties: [
+            {
+              name: "id",
+              required: false,
+              type: {
+                kind: "union",
+                members: [
+                  { kind: "primitive", name: "number" },
+                  { kind: "literal", value: "" },
+                ],
+              },
+            },
+            {
+              name: "choices",
+              required: true,
+              type: {
+                kind: "union",
+                members: [
+                  { kind: "array", item: { kind: "reference", name: "Option" } },
+                  { kind: "primitive", name: "null" },
+                ],
+              },
+            },
+            {
+              name: "media",
+              required: true,
+              type: { kind: "union", members: [text, { kind: "array", item: text }] },
+            },
+          ],
+        },
+        {
+          kind: "alias",
+          name: "Ids",
+          type: { kind: "array", item: { kind: "relation", collection: "Entry", field: "id" } },
+        },
+        {
+          kind: "alias",
+          name: "Rows",
+          type: {
+            kind: "array",
+            item: { kind: "relation", collection: "Entry", field: "choices" },
+          },
+        },
+      ]),
+    );
+    expect(output).toContain('id?: number | "";');
+    expect(output).toContain("choices: Option[] | null;");
+    expect(output).toContain("media: string | string[];");
+    expect(output).toContain('type Ids = (number | "")[];');
+    expect(output).toContain("type Rows = (Option[] | null)[];");
+    writeFileSync(
+      path.join(workdir, "types.ts"),
+      output +
+        `
+      const entry: Entry = { choices: null, media: ["image"] };
+      const ids: Ids = [0, ""];
+      const rows: Rows = [null, ["yes"]];
+      // @ts-expect-error Only the empty string is valid.
+      const badIds: Ids = ["0"];
+      // @ts-expect-error Null applies to the selection, not its items.
+      const badRows: Rows = [[null]];
+    `,
+    );
+    checkTypes(workdir);
+  });
+
+  function checkTypes(workdir: string) {
     const compiler = runNode(
       [
         fileURLToPath(import.meta.resolve("typescript/bin/tsc")),
@@ -91,7 +172,7 @@ describe("ESM integration", () => {
       workdir,
     );
     expect(compiler.status, compiler.stdout + compiler.stderr).toBe(0);
-  });
+  }
 
   it.each([
     ["--label", true],
