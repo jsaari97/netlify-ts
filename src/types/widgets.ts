@@ -7,6 +7,7 @@ export interface PrimitiveType {
 }
 
 export interface FieldsType {
+  atomic?: boolean;
   kind: "fields";
   fields: Widget[];
 }

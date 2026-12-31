@@ -165,6 +165,7 @@ describe("Resolve widget type", () => {
     it("should return object by default", () => {
       expect(resolveType({ name: "name", widget: "code" })).toEqual({
         kind: "fields",
+        atomic: true,
         fields: [
           {
             kind: "widget",
@@ -195,6 +196,7 @@ describe("Resolve widget type", () => {
         resolveType({ name: "name", widget: "code", keys: { code: "echo", lang: "bash" } }),
       ).toEqual({
         kind: "fields",
+        atomic: true,
         fields: [
           {
             kind: "widget",

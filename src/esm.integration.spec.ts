@@ -491,6 +491,58 @@ describe("ESM integration", () => {
     expect(output).toContain("fr: About_default;");
     expect(output).toContain("es: About_translation;");
   });
+  it("keeps localized Markdown bodies and distinguishes translated objects from new list rows", () => {
+    const fields = [
+      { name: "translated", i18n: true },
+      { name: "copied", widget: "number", i18n: "duplicate" },
+      { name: "local", widget: "number", i18n: "none" },
+    ] satisfies import("./types.js").Field[];
+    const output = localizedTypes(
+      {
+        i18n: { locales: ["en", "de"], structure: "single_file" },
+        collections: [
+          {
+            name: "Story",
+            i18n: true,
+            fields: [
+              { name: "body", widget: "markdown", i18n: true },
+              { name: "details", widget: "object", i18n: true, fields },
+              { name: "rows", widget: "list", i18n: true, fields },
+              { name: "snippet", widget: "code", i18n: true },
+            ],
+          },
+          {
+            name: "Pages",
+            i18n: true,
+            files: [
+              {
+                name: "Page",
+                file: "page.md",
+                i18n: true,
+                fields: [{ name: "body", widget: "text", i18n: true }],
+              },
+            ],
+          },
+        ],
+      },
+      `
+      const original={translated:"Hello",copied:11,local:12};
+      const story: Story = {
+        en:{body:"Hello",details:original,rows:[original],snippet:{code:"hello"}},
+        de:{body:"Hallo",details:{translated:"Hallo",copied:11},
+          rows:[{translated:"Zeile",copied:21,local:22},{translated:"Zwei"}],snippet:{code:"hallo"}}
+      };
+      const page: Page = {en:{body:"Hello"},de:{body:"Hallo"}};
+      // @ts-expect-error The translated object excludes the field marked none.
+      story.de.details = {translated:"Hallo",local:22};
+      // @ts-expect-error The default body is required inside the locale.
+      const bad: Page = {en:{},de:{}};
+      // @ts-expect-error Code properties retain their widget requirements.
+      story.de.snippet = {};
+    `,
+    );
+    expect(output).toContain("body?: string;");
+  });
   function checkTypes(workdir: string) {
     const compiler = runNode(
       [

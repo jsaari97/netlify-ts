@@ -63,6 +63,7 @@ const normalizeFileEntry = (
   file: unknown,
   collectionName: string,
   collection: UnknownRecord,
+  singleFile: boolean,
 ): NormalizedRoot => {
   const fileName = isRecord(file) ? nameOf(file) : undefined;
   if (!isRecord(file) || fileName === undefined) {
@@ -74,12 +75,12 @@ const normalizeFileEntry = (
     file,
     fileName,
     context,
-    usesFrontMatter(collection, file.file),
+    !singleFile && usesFrontMatter(collection, file.file),
     collectionName,
   );
 };
 
-export const normalizeCollection = (collection: unknown): NormalizedRoot[] => {
+export const normalizeCollection = (collection: unknown, singleFile = false): NormalizedRoot[] => {
   const record = isRecord(collection) ? collection : {};
   const collectionName = nameOf(record);
   if (collectionName === undefined) {
@@ -87,7 +88,7 @@ export const normalizeCollection = (collection: unknown): NormalizedRoot[] => {
   }
 
   if (isArray(record.files)) {
-    return record.files.map((file) => normalizeFileEntry(file, collectionName, record));
+    return record.files.map((file) => normalizeFileEntry(file, collectionName, record, singleFile));
   }
 
   if (!isArray(record.fields)) {
@@ -95,6 +96,11 @@ export const normalizeCollection = (collection: unknown): NormalizedRoot[] => {
   }
 
   return [
-    toRootField(record, collectionName, `Collection "${collectionName}"`, usesFrontMatter(record)),
+    toRootField(
+      record,
+      collectionName,
+      `Collection "${collectionName}"`,
+      !singleFile && usesFrontMatter(record),
+    ),
   ];
 };

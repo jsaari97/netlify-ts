@@ -38,12 +38,14 @@ export const generateTypes = (config: NetlifyCMSConfig, options: NetlifyTsOption
   localizationSettings(config.i18n);
   const widgets = config.collections.flatMap((collection) => {
     const localization = collectionLocalization(collection, config.i18n);
-    return normalizeCollection(collection).map((root, index) => ({
-      ...resolve(root),
-      fileCollection: root.fileCollection,
-      localization,
-      copyDuplicates: !collection.files || Boolean(collection.files[index].i18n),
-    }));
+    return normalizeCollection(collection, localization?.structure === "single_file").map(
+      (root, index) => ({
+        ...resolve(root),
+        fileCollection: root.fileCollection,
+        localization,
+        copyDuplicates: !collection.files || Boolean(collection.files[index].i18n),
+      }),
+    );
   });
   const { definitions, collectionNames, fileNames } = buildDefinitions(widgets, options);
   validateDefinitions(definitions);

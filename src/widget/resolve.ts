@@ -122,7 +122,7 @@ function resolveCodeType(field: CodeField): WidgetType {
   if (field.output_code_only) return primitive("string");
 
   const { code = "code", lang = "lang" } = field.keys ?? {};
-  return { kind: "fields", fields: [stringWidget(code), stringWidget(lang, false)] };
+  return { kind: "fields", atomic: true, fields: [stringWidget(code), stringWidget(lang, false)] };
 }
 
 function resolveListType(field: ListField, options: MediaLibrarySettings): WidgetType {
