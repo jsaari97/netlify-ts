@@ -1,4 +1,8 @@
 import { describe, expect, it } from "vitest";
+import { writeFileSync } from "node:fs";
+import path from "node:path";
+import createNetlifyTypes from "./index.js";
+import { createWorkdir } from "./test/integration.js";
 import type { Field } from "./types.js";
 import { compileConfig } from "./test/config.js";
 
@@ -10,6 +14,121 @@ describe("Localized entry types", () => {
     { name: "internal", i18n: "none" },
     { name: "body", widget: "markdown", i18n: true },
   ] satisfies Field[];
+
+  it.each([
+    ["locales: []", "nonempty list of locale names"],
+    ["locales: en", "nonempty list of locale names"],
+    ['locales: [en, ""]', "nonempty list of locale names"],
+    ["locales: [en, 42]", "nonempty list of locale names"],
+    ["locales: [en, en]", "Duplicate locale name"],
+    ["locales: [en], structure: unknown", 'Invalid localization structure "unknown"'],
+  ])("rejects invalid YAML localization settings at both levels (%s)", (settings, message) => {
+    const file = path.join(createWorkdir(), "config.yml");
+    writeFileSync(
+      file,
+      `i18n: {${settings}}
+collections: []`,
+    );
+    expect(() => createNetlifyTypes(file)).toThrow(message);
+
+    writeFileSync(
+      file,
+      `i18n: {locales: [en, de]}
+collections:
+  - name: posts
+    i18n: {${settings}}
+    fields: []`,
+    );
+    expect(() => createNetlifyTypes(file)).toThrow(message);
+  });
+
+  it("allows partial object items in translated single-field lists", () => {
+    compileConfig(
+      {
+        i18n: { locales: ["en", "de"], structure: "single_file" },
+        collections: [
+          {
+            name: "Page",
+            i18n: true,
+            fields: [
+              {
+                name: "items",
+                widget: "list",
+                i18n: true,
+                field: {
+                  name: "item",
+                  widget: "object",
+                  fields: [
+                    { name: "title", i18n: true },
+                    { name: "rank", widget: "number", i18n: "none" },
+                  ],
+                },
+              },
+            ],
+          },
+        ],
+      },
+      `
+      const page: Page = {
+        en: {items: [{title:"Start",rank:1}]},
+        de: {items: [{title:"Anfang"},{rank:2}]}
+      };
+      page.de = {};
+      // @ts-expect-error Default items require the rank.
+      page.en.items = [{title:"Start"}];
+      // @ts-expect-error A translated rank must still be numeric.
+      page.de.items = [{rank:"2"}];
+      // @ts-expect-error The list must retain its array dimension.
+      page.de.items = {title:"Anfang"};
+    `,
+    );
+  });
+
+  it("requires the discriminator on each translated variable list item", () => {
+    compileConfig(
+      {
+        i18n: { locales: ["en", "de"], structure: "single_file" },
+        collections: [
+          {
+            name: "Page",
+            i18n: true,
+            fields: [
+              {
+                name: "blocks",
+                widget: "list",
+                i18n: true,
+                types: [
+                  {
+                    name: "note",
+                    widget: "object",
+                    fields: [
+                      { name: "text", i18n: true },
+                      { name: "author", i18n: "duplicate" },
+                    ],
+                  },
+                  { name: "link", widget: "object", fields: [{ name: "url", i18n: "none" }] },
+                ],
+              },
+            ],
+          },
+        ],
+      },
+      `
+      const page: Page = {
+        en: {blocks: [{type:"note",text:"Hello",author:"Sam"}]},
+        de: {blocks: [{type:"note",text:"Hallo"},{type:"link",url:"/de"}]}
+      };
+      // @ts-expect-error Default notes require the author.
+      page.en.blocks = [{type:"note",text:"Hello"}];
+      // @ts-expect-error A translated item must identify its variant.
+      page.de.blocks = [{text:"Hallo"}];
+      // @ts-expect-error A note cannot contain a link field.
+      page.de.blocks = [{type:"note",url:"/de"}];
+      // @ts-expect-error The list has no image variant.
+      page.de.blocks = [{type:"image"}];
+    `,
+    );
+  });
 
   it.each(["multiple_files", "multiple_folders"] as const)(
     "exports distinct entries for %s",

@@ -245,6 +245,42 @@ describe("Generated TypeScript", () => {
     checkTypes(workdir);
   });
 
+  it("keeps optional string relations distinct from unresolved targets", () => {
+    const relation = { widget: "relation", collection: "Authors", required: false } as const;
+    const output = compileConfig(
+      {
+        collections: [
+          { name: "Authors", fields: [{ name: "slug", widget: "string" }] },
+          {
+            name: "Post",
+            fields: [
+              { ...relation, name: "author", value_field: "slug" },
+              { ...relation, name: "missingField", value_field: "unknown" },
+              {
+                ...relation,
+                name: "missingCollection",
+                collection: "Unknown",
+                value_field: "slug",
+              },
+            ],
+          },
+        ],
+      },
+      `
+      const post: Post = {};
+      post.author = "alice";
+      post.author = "";
+      // @ts-expect-error A string relation cannot contain a number.
+      post.author = 11;
+      // @ts-expect-error A cleared single relation uses an empty string.
+      post.author = null;
+    `,
+    );
+    expect(output).toContain("author?: string;");
+    expect(output).toContain("missingField?: any;");
+    expect(output).toContain("missingCollection?: any;");
+  });
+
   it("requires a relation value key and reports a missing YAML key", () => {
     const workdir = createWorkdir();
     const config = {
