@@ -1,6 +1,6 @@
 import { CORE_SCHEMA, load, mergeTag } from "js-yaml";
-import fs from "fs";
-import path from "path";
+import fs from "node:fs";
+import path from "node:path";
 import type { NetlifyCMSConfig } from "./types.js";
 
 const schema = CORE_SCHEMA.withTags(mergeTag);
@@ -8,24 +8,25 @@ const schema = CORE_SCHEMA.withTags(mergeTag);
 const MAX_CONFIG_NODES = 100_000;
 const MAX_CONFIG_DEPTH = 256;
 
-interface PendingNode {
-  value: unknown;
-  depth: number;
-  leaving: boolean;
-}
+type PendingNode =
+  | { leaving: false; value: unknown; depth: number }
+  | { leaving: true; value: object };
 
 const validateConfigGraph = (root: unknown): void => {
   const active = new WeakSet<object>();
   const stack: PendingNode[] = [{ value: root, depth: 0, leaving: false }];
   let nodes = 0;
 
-  while (stack.length > 0) {
-    const { value, depth, leaving } = stack.pop()!;
+  while (true) {
+    const node = stack.pop();
+    if (!node) return;
 
-    if (leaving) {
-      active.delete(value as object);
+    if (node.leaving) {
+      active.delete(node.value);
       continue;
     }
+
+    const { value, depth } = node;
 
     if (++nodes > MAX_CONFIG_NODES) {
       throw new Error(
@@ -44,7 +45,7 @@ const validateConfigGraph = (root: unknown): void => {
     }
 
     active.add(value);
-    stack.push({ value, depth, leaving: true });
+    stack.push({ value, leaving: true });
 
     const children = Array.isArray(value) ? value : Object.values(value);
     for (let index = children.length - 1; index >= 0; index--) {

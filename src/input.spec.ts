@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { load, YAMLException } from "js-yaml";
-import fs from "fs";
+import fs from "node:fs";
 import { loadConfig } from "./input.js";
 import type { NetlifyCMSConfig } from "./types.js";
 
@@ -11,14 +11,14 @@ describe("Load configuration", () => {
     vi.restoreAllMocks();
   });
 
-  it("should return collections from yaml config file", () => {
+  it("reads collections from a YAML file", () => {
     const { collections } = loadConfig("kitchen-sink.yml");
 
     expect(collections.length).toBeDefined();
     expect(collections).toEqual(mockConfigObject.collections);
   });
 
-  it("should return collections from config object", () => {
+  it("reads collections from a configuration object", () => {
     const { collections } = loadConfig(mockConfigObject);
 
     expect(collections.length).toBeDefined();
@@ -59,19 +59,19 @@ collections:
     expect(loadConfig({ collections: [] })).toEqual({ collections: [] });
   });
 
-  it("should throw if invalid filetype", () => {
+  it("rejects unsupported file extensions", () => {
     const t = () => loadConfig("src/input.ts");
 
     expect(t).toThrow("Invalid filetype, must be an yaml file");
   });
 
-  it("should throw if malformed config file", () => {
+  it("rejects a malformed configuration file", () => {
     const t = () => loadConfig(".github/workflows/build-test.yml");
 
     expect(t).toThrow("Failed loading collections from config");
   });
 
-  it("should throw if malformed config object", () => {
+  it("rejects a malformed configuration object", () => {
     const t = () => loadConfig({ foo: "bar" } as unknown as NetlifyCMSConfig);
 
     expect(t).toThrow("Failed loading collections from config");

@@ -34,9 +34,11 @@
     "prebuild": "rm -rf lib",
     "build": "tsc -p tsconfig.build.json",
     "test": "vitest run",
+    "coverage": "vitest run --coverage",
     "lint": "oxlint --deny-warnings src bin vitest.config.mts",
     "kitchen-sink": "node ./bin/run.js kitchen-sink.yml",
     "prepublishOnly": "npm run build",
+    "check": "npm run format:check && npm run lint && npm run type-check && npm test",
     "type-check": "tsc --noEmit",
     "format": "oxfmt --write src bin vitest.config.mts",
     "format:check": "oxfmt --check src bin vitest.config.mts"

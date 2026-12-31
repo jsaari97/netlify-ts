@@ -30,10 +30,8 @@ describe("Program API", () => {
       expect(types).toContain("export interface articles {\n  published: boolean;\n}");
     });
 
-    it("should throw error", () => {
-      const t = () => createNetlifyTypes("404");
-
-      expect(t).toThrow();
+    it("rejects unsupported configuration file extensions", () => {
+      expect(() => createNetlifyTypes("config.json")).toThrow("Invalid filetype");
     });
   });
 });

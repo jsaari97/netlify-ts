@@ -1,9 +1,12 @@
 {
   "plugins": ["typescript", "vitest"],
   "rules": {
-    "vitest/expect-expect": "off",
-    "vitest/valid-expect": "off",
-    "vitest/require-to-throw-message": "off",
+    "vitest/expect-expect": [
+      "error",
+      { "assertFunctionNames": ["expect", "expectWrittenAtomically", "compileConfig"] }
+    ],
+    "vitest/valid-expect": ["error", { "maxArgs": 2 }],
+    "vitest/require-to-throw-message": "error",
     "vitest/padding-around-test-blocks": "error",
     "vitest/padding-around-describe-blocks": "error",
     "vitest/padding-around-expect-groups": "error",

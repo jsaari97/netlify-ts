@@ -29,9 +29,10 @@ const expectWrittenAtomically = (file: string) => {
   expect(temporary).not.toBe(file);
 };
 
-describe("File outputting", () => {
+describe("File output", () => {
   it("writes to the specified absolute file path", () => {
     const file = path.resolve("generated", "types.ts");
+
     outputFile(file, "dummy data");
 
     expectWrittenAtomically(file);
@@ -39,6 +40,7 @@ describe("File outputting", () => {
 
   it("uses the default filename in an absolute directory", () => {
     const directory = path.resolve("generated");
+
     outputFile(directory, "dummy data");
 
     expect(fs.mkdirSync).toHaveBeenCalledWith(directory, { recursive: true });
@@ -46,22 +48,22 @@ describe("File outputting", () => {
     expectWrittenAtomically(path.join(directory, OUTPUT_FILENAME));
   });
 
-  it("should output file", () => {
+  it("writes to a relative file path", () => {
     outputFile("./test.ts", "dummy data");
 
     expectWrittenAtomically(path.resolve("test.ts"));
   });
 
-  it("should append filename", () => {
+  it("uses the default filename for the current directory", () => {
     outputFile("./", "dummy data");
 
     expectWrittenAtomically(path.resolve(OUTPUT_FILENAME));
   });
 
-  it("should create directory if it does not exist", () => {
-    outputFile("./__404", "dummy data");
-
+  it("creates the output directory if it does not exist", () => {
     const outputPath = path.resolve("__404");
+
+    outputFile("./__404", "dummy data");
 
     expect(fs.mkdirSync).toHaveBeenCalledWith(outputPath, { recursive: true });
 
@@ -79,9 +81,10 @@ describe("File outputting", () => {
 
     expect(unlinkSpy).toHaveBeenCalledWith(temporary);
   });
-});
 
-it("recognizes a trailing separator on a new directory with a period", () => {
-  outputFile("generated.v4/", "dummy data");
-  expectWrittenAtomically(path.resolve("generated.v4", OUTPUT_FILENAME));
+  it("recognizes a trailing separator on a new directory with a period", () => {
+    outputFile("generated.v4/", "dummy data");
+
+    expectWrittenAtomically(path.resolve("generated.v4", OUTPUT_FILENAME));
+  });
 });

@@ -32,14 +32,10 @@ jobs:
           node-version-file: ${{ matrix.node-version-file }}
           cache: npm
       - run: npm ci
-      - run: npm run build
       - run: npm run type-check
       - run: npm run lint
       - run: npm run format:check
-      - run: npm test ${{ matrix.node-version-file && '-- --coverage' || '' }}
-      - name: Upload coverage to Codecov
+      - run: npm test
+        if: ${{ !matrix.node-version-file }}
+      - run: npm run coverage
         if: matrix.node-version-file
-        uses: codecov/codecov-action@84b928902c8a96b3233d9019a0c1384c2a593d32 # v7
-        with:
-          token: ${{ secrets.CODECOV_TOKEN }}
-          files: coverage/lcov.info

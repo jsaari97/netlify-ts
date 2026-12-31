@@ -89,7 +89,6 @@ export const resolveType = (field: Field, options: MediaLibrarySettings = {}): W
 
     case "hidden":
     default:
-      // Unknown widgets in YAML resolve to any by default.
       return primitive("any");
   }
 };
@@ -101,9 +100,12 @@ type SelectField = Extract<Field, { widget: "select" }>;
 function resolveNumberType(field: Extract<Field, { widget: "number" }>): WidgetType {
   const number = { kind: "primitive", name: "number" } as const;
   const members: ResolvedType[] = [number];
+
   if (typeof field.default === "string") members.push({ kind: "literal", value: field.default });
-  if (field.required === false && field.default !== "")
+  if (field.required === false && field.default !== "") {
     members.push({ kind: "literal", value: "" });
+  }
+
   return members.length === 1 ? number : { kind: "union", members };
 }
 
@@ -116,13 +118,17 @@ function resolveCodeType(field: CodeField): WidgetType {
 
 function resolveListType(field: ListField, options: MediaLibrarySettings): WidgetType {
   const resolveChild = resolveWidget(options);
+
   if (field.field) return resolveChild(field.field);
+
   if (field.fields?.length) {
     return { kind: "fields", fields: field.fields.map(resolveChild) };
   }
+
   if (!field.types?.length) return primitive("string");
 
   const typeKey = field.typeKey || "type";
+
   for (const variant of field.types) {
     if (variant.fields.some((child) => child.name === typeKey)) {
       throw new Error(
@@ -130,6 +136,7 @@ function resolveListType(field: ListField, options: MediaLibrarySettings): Widge
       );
     }
   }
+
   return { kind: "typedList", typeKey, variants: field.types.map(resolveChild) };
 }
 

@@ -20,10 +20,10 @@ const isBidiOrSeparator = (code: number): boolean =>
 const isUnsafeTerminalCharacter = (code: number): boolean =>
   isControlCharacter(code) || isBidiOrSeparator(code);
 
-// Escape control, escape, line separator and bidirectional characters so
-// untrusted config values cannot drive terminal sequences or spoof output.
+// Prevent configuration values from changing terminal output or its reading order.
 export const sanitizeTerminalText = (text: string): string => {
   let sanitized = "";
+
   for (const character of text) {
     const code = character.codePointAt(0);
     sanitized +=
@@ -31,6 +31,7 @@ export const sanitizeTerminalText = (text: string): string => {
         ? `\\u${code.toString(16).padStart(4, "0")}`
         : character;
   }
+
   return sanitized;
 };
 
