@@ -160,18 +160,14 @@ export const buildDefinitions = (collections: RootWidget[], options: NetlifyTsOp
     return { kind: "reference", name: name.value };
   }
 
-  for (const { root, name } of roots) {
-    if (!root.localization) {
-      addInterface(root.type, name);
-      continue;
-    }
+  function addLocalizedEntry(root: RootWidget, name: GeneratedName, settings: Localization) {
     const original = addInterface(root.type, nameOf({ name: "default" }, name));
     const translation = addInterface(
       translatedType(root.type, root.copyDuplicates ?? true),
       nameOf({ name: "translation" }, name),
     );
     localizedTargets.set(name.value, { default: original.name, translation: translation.name });
-    const { structure, locales, default_locale } = root.localization;
+    const { structure, locales, default_locale } = settings;
     if (structure === "single_file") {
       definitions.push({
         kind: "interface",
@@ -182,13 +178,18 @@ export const buildDefinitions = (collections: RootWidget[], options: NetlifyTsOp
           type: locale === default_locale ? original : translation,
         })),
       });
-      continue;
+      return;
     }
     definitions.push({
       kind: "alias",
       name: name.value,
       type: { kind: "union", members: [original, translation] },
     });
+  }
+
+  for (const { root, name } of roots) {
+    if (root.localization) addLocalizedEntry(root, name, root.localization);
+    else addInterface(root.type, name);
   }
 
   return { definitions, collectionNames, fileNames, localizedTargets };

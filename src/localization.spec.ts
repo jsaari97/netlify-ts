@@ -1,7 +1,7 @@
 import { resolveWidget } from "./widget.js";
 import { expect, it } from "vitest";
 import { generateTypes } from "./generate.js";
-import { collectionLocalization, translatedType } from "./localization.js";
+import { createLocalizationResolver, translatedType } from "./localization.js";
 
 const i18n = {
   locales: ["en", "pt-BR"],
@@ -27,45 +27,64 @@ it("checks global and collection defaults independently", () => {
   ).toThrow('Default locale "de"');
 });
 
+it("uses the first collection locale when the global default is implicit", () => {
+  const output = generateTypes({
+    i18n: { locales: ["en", "de"], structure: "single_file" },
+    collections: [{ name: "posts", fields: [], i18n: { locales: ["fr", "es"] } }],
+  });
+  expect(output).toContain("fr: posts_default;");
+  expect(output).toContain("es: posts_translation;");
+});
+
+it("checks an explicit global default against the collection locales", () => {
+  expect(() =>
+    generateTypes({
+      i18n: global,
+      collections: [{ name: "posts", fields: [], i18n: { locales: ["fr", "es"] } }],
+    }),
+  ).toThrow('Default locale "en"');
+});
+
+it("requires locales when a collection enables localization without global settings", () => {
+  expect(() =>
+    generateTypes({
+      collections: [{ name: "posts", fields: [], i18n: true }],
+    }),
+  ).toThrow("nonempty list of locale names");
+});
+
+it("reuses global settings for collections without overrides", () => {
+  const resolve = createLocalizationResolver(global);
+  const settings = resolve({ name: "posts", fields: [], i18n: true });
+  expect(settings).toEqual(global);
+  expect(resolve({ name: "news", fields: [], i18n: {} })).toBe(settings);
+});
+
 it("uses collection locales and ignores file locale overrides", () => {
-  expect(collectionLocalization({ name: "posts", fields: [], i18n: overrides }, global)).toEqual(
-    overrides,
-  );
+  const resolve = createLocalizationResolver(global);
+  expect(resolve({ name: "posts", fields: [], i18n: overrides })).toEqual(overrides);
   expect(
-    collectionLocalization(
-      {
-        name: "pages",
-        files: [
-          { name: "about", fields: [], i18n: { locales: ["it", "fi"], default_locale: "es" } },
-        ],
-        i18n: overrides,
-      },
-      global,
-    ),
+    resolve({
+      name: "pages",
+      files: [{ name: "about", fields: [], i18n: { locales: ["it", "fi"], default_locale: "es" } }],
+      i18n: overrides,
+    }),
   ).toEqual(overrides);
   expect(
-    collectionLocalization(
-      { name: "pages", files: [{ name: "about", fields: [], i18n: true }], i18n: false },
-      global,
-    ),
+    resolve({ name: "pages", files: [{ name: "about", fields: [], i18n: true }], i18n: false }),
   ).toBeUndefined();
 });
 
 it.each(["multiple_files", "multiple_folders"] as const)(
   "rejects %s on localized file collections and files",
   (structure) => {
+    const resolve = createLocalizationResolver({ ...global, structure });
     const file = { name: "about", fields: [] };
+    expect(() => resolve({ name: "pages", i18n: true, files: [file] })).toThrow(
+      "require single_file",
+    );
     expect(() =>
-      collectionLocalization(
-        { name: "pages", i18n: true, files: [file] },
-        { ...global, structure },
-      ),
-    ).toThrow("require single_file");
-    expect(() =>
-      collectionLocalization(
-        { name: "pages", i18n: overrides, files: [{ ...file, i18n: { structure } }] },
-        global,
-      ),
+      resolve({ name: "pages", i18n: overrides, files: [{ ...file, i18n: { structure } }] }),
     ).toThrow("require single_file");
   },
 );

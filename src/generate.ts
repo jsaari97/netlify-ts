@@ -1,4 +1,4 @@
-import { localizationSettings, collectionLocalization } from "./localization.js";
+import { createLocalizationResolver } from "./localization.js";
 import type { Definition } from "./types/definitions.js";
 import { normalizeCollection } from "./collection.js";
 import { DEFAULT_DELIMITER } from "./constants.js";
@@ -35,9 +35,9 @@ export const generateTypes = (config: NetlifyCMSConfig, options: NetlifyTsOption
   validateDelimiter(delimiter);
 
   const resolve = resolveWidget(mediaLibrarySettings(config));
-  localizationSettings(config.i18n);
+  const resolveLocalization = createLocalizationResolver(config.i18n);
   const widgets = config.collections.flatMap((collection) => {
-    const localization = collectionLocalization(collection, config.i18n);
+    const localization = resolveLocalization(collection);
     return normalizeCollection(collection, localization?.structure === "single_file").map(
       (root) => ({
         ...resolve(root),
