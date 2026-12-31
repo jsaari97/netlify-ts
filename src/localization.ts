@@ -61,12 +61,18 @@ export function createLocalizationResolver(global?: LocalizationConfig) {
 
   return (collection: Collection): Localization | undefined => {
     if (!collection?.i18n) return;
-    const overrides = collection.i18n === true ? {} : collection.i18n;
-    // Merge the original settings so an implicit default follows the new locale list.
+
+    // An object override selects its own default, even when it inherits the locale list.
+    const overrides = collection.i18n === true ? undefined : collection.i18n;
     const settings =
-      defaults && Object.keys(overrides).length === 0
+      defaults && !overrides
         ? defaults
-        : resolveLocalization({ ...global, ...overrides });
+        : resolveLocalization({
+            locales: defaults?.locales,
+            structure: defaults?.structure,
+            ...overrides,
+          });
+
     validateFileStructure(collection, settings);
     return settings;
   };

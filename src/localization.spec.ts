@@ -37,13 +37,12 @@ it("uses the first collection locale when the global default is implicit", () =>
   expect(output).toContain("es: posts_translation;");
 });
 
-it("checks an explicit global default against the collection locales", () => {
-  expect(() =>
-    generateTypes({
-      i18n: global,
-      collections: [{ name: "posts", fields: [], i18n: { locales: ["fr", "es"] } }],
-    }),
-  ).toThrow('Default locale "en"');
+it("uses the first collection locale even when the global default is explicit", () => {
+  const resolve = createLocalizationResolver(global);
+
+  const settings = resolve({ name: "posts", fields: [], i18n: { locales: ["fr", "es"] } });
+
+  expect(settings?.default_locale).toBe("fr");
 });
 
 it("requires locales when a collection enables localization without global settings", () => {
@@ -54,12 +53,14 @@ it("requires locales when a collection enables localization without global setti
   ).toThrow("nonempty list of locale names");
 });
 
-it("reuses global settings for collections without overrides", () => {
-  const resolve = createLocalizationResolver(global);
-  const settings = resolve({ name: "posts", fields: [], i18n: true });
+it("inherits the global default only when i18n is true", () => {
+  const resolve = createLocalizationResolver({ ...global, default_locale: "pt-BR" });
 
-  expect(settings).toEqual(global);
-  expect(resolve({ name: "news", fields: [], i18n: {} })).toBe(settings);
+  const inherited = resolve({ name: "posts", fields: [], i18n: true });
+  const overridden = resolve({ name: "news", fields: [], i18n: {} });
+
+  expect(inherited?.default_locale).toBe("pt-BR");
+  expect(overridden?.default_locale).toBe("en");
 });
 
 it("uses collection locales and ignores file locale overrides", () => {

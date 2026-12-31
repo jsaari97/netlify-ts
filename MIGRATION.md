@@ -97,7 +97,9 @@ Use `datetime` for new fields. Both `datetime` and the deprecated `date` widget 
 ## 5. Select the locale
 
 Set `i18n.locales` and enable `i18n` on each localized collection.
-The first locale is the default unless you specify `default_locale`. The default must be in the locale list.
+With `i18n: true`, the collection uses the global default locale.
+With an `i18n` object, the collection uses the first locale in its list unless you specify `default_locale` in that object.
+This rule also applies when the collection uses the global locale list. The default must be in the locale list.
 Localized file collections require `single_file`.
 
 For a localized `posts` collection with English as the default and German as a translation, v3 generated a flat entry. With `single_file`, v4 requires both keys. The German object can be empty.
