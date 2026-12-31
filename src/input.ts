@@ -73,7 +73,7 @@ const loadConfigFile = (fileName: string): NetlifyCMSConfig => {
     throw new Error("Invalid filetype, must be an yaml file");
   }
 
-  const file = fs.readFileSync(path.resolve(process.cwd(), fileName), "utf8");
+  const file = fs.readFileSync(path.resolve(fileName), "utf8");
 
   return load(file, { schema }) as NetlifyCMSConfig;
 };

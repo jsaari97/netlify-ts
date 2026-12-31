@@ -14,14 +14,12 @@ describe("Load configuration", () => {
   it("reads collections from a YAML file", () => {
     const { collections } = loadConfig("kitchen-sink.yml");
 
-    expect(collections.length).toBeDefined();
     expect(collections).toEqual(mockConfigObject.collections);
   });
 
   it("reads collections from a configuration object", () => {
     const { collections } = loadConfig(mockConfigObject);
 
-    expect(collections.length).toBeDefined();
     expect(collections).toEqual(mockConfigObject.collections);
   });
 

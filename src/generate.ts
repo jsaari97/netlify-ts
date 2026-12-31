@@ -6,7 +6,9 @@ import { mediaLibrarySettings } from "./media-library.js";
 import { render } from "./render.js";
 import type { NetlifyCMSConfig, NetlifyTsOptions } from "./types.js";
 import { validateDelimiter } from "./widget/naming.js";
-import { buildDefinitions, resolveRelations, resolveWidget } from "./widget.js";
+import { resolveRelations } from "./widget/relation.js";
+import { resolveWidget } from "./widget/resolve.js";
+import { buildDefinitions } from "./widget/transform.js";
 
 function validateFieldNames({ name, properties }: InterfaceDefinition): void {
   const fields = new Set<string>();

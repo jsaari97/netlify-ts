@@ -87,7 +87,6 @@ export const resolveType = (field: Field, options: MediaLibrarySettings = {}): W
         field: (field.value_field ?? field.valueField)!,
       };
 
-    case "hidden":
     default:
       return primitive("any");
   }

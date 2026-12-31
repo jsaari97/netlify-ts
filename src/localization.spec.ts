@@ -1,4 +1,4 @@
-import { resolveWidget } from "./widget.js";
+import { resolveWidget } from "./widget/resolve.js";
 import { expect, it } from "vitest";
 import { generateTypes } from "./generate.js";
 import { createLocalizationResolver, translatedType } from "./localization.js";
