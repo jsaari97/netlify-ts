@@ -31,6 +31,7 @@ describe("ESM package", () => {
     writeFileSync(path.join(workdir, "example.mts"), example);
     compileTypes(workdir, ["--module", "NodeNext", "--target", "ES2022", "example.mts"]);
     const result = runNode(["example.mjs"], workdir);
+
     expect(result.status, result.stderr).toBe(0);
     expect(result.stdout.trim()).toBe("/* eslint-disable */\n" + expected.trim());
   });

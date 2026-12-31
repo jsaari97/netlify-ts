@@ -55,11 +55,14 @@ export const createNaming = ({
   const formatName = (parts: readonly string[]): GeneratedName => {
     const formattedParts = parts.map(formatPart);
     const formatted = formattedParts.join(delimiter);
+
     // Keep a reserved root segment's prefix on nested names.
     const hasReservedRoot = reservedNames.has(formattedParts[0] ?? "");
+
     // Empty delimiters can join parts into a keyword, e.g. "i" + "f" -> "if".
     const isReserved = hasReservedRoot || reservedNames.has(formatted);
     const value = isReserved || !IDENTIFIER_START.test(formatted) ? `_${formatted}` : formatted;
+
     return { value, parts };
   };
 

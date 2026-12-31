@@ -18,6 +18,7 @@ describe("Type generation", () => {
         },
       ],
     });
+
     expect(types).toContain('"id; key": number;');
     expect(types).toContain("related: number;");
     expect(types).toContain('export type posts_choices_options = "~posts/id" | "a; b" | "{ x }";');
@@ -49,6 +50,7 @@ describe("Type generation", () => {
         },
       ],
     });
+
     expect(types).toContain("titles: string[];");
     expect(types).toContain("groups: string[][];");
   });
@@ -59,6 +61,7 @@ describe("Type generation", () => {
       widget: "object" as const,
       fields: [{ name: "title", widget: "string" as const }],
     }));
+
     expect(() =>
       generateTypes({ collections: [{ name: "posts", widget: "root", fields }] }),
     ).toThrow('Duplicate generated type name "posts_a_b"');
@@ -89,6 +92,7 @@ describe("Type generation", () => {
     const types = generateTypes({
       collections: [{ name: "posts", widget: "root", fields: [] }],
     });
+
     expect(types).toContain("export interface posts {}");
   });
 
@@ -102,11 +106,13 @@ describe("Type generation", () => {
         },
       ],
     });
+
     expect(types).toContain("tags: string[];");
   });
 
   it("generates interfaces for empty objects and lists of empty objects", () => {
     const details: Field = { name: "details", widget: "object", fields: [] };
+
     const types = generateTypes({
       collections: [
         {
@@ -119,6 +125,7 @@ describe("Type generation", () => {
         },
       ],
     });
+
     expect(types).toContain("export interface posts_details {}");
     expect(types).toContain("details?: posts_details;");
     expect(types).toContain("export interface posts_items_details {}");
@@ -141,6 +148,7 @@ describe("Type generation", () => {
         },
       ],
     });
+
     expect(types).toContain("flags?: boolean[];");
   });
 
@@ -157,6 +165,7 @@ describe("Type generation", () => {
         },
       ],
     });
+
     expect(types).toContain("related: boolean;");
   });
 
@@ -176,6 +185,7 @@ describe("Type generation", () => {
         },
       ],
     });
+
     expect(types).toContain('export interface posts_blocks_divider {\n  type: "divider";\n}');
   });
 
@@ -187,6 +197,7 @@ describe("Type generation", () => {
       typeKey,
       types: [{ name: "hero", widget: "object", fields: [{ name, widget: "string" }] }],
     };
+
     expect(() =>
       generateTypes({ collections: [{ name: "posts", widget: "root", fields: [blocks] }] }),
     ).toThrow(`Field "blocks.hero.${name}" conflicts with the list type key`);
@@ -205,6 +216,7 @@ describe("Type generation", () => {
         },
       ],
     });
+
     expect(types).toContain(`export interface _${name} {`);
     expect(types).toContain("class: string;");
     expect(types).toContain(`related: _${name};`);
@@ -218,6 +230,7 @@ describe("Type generation", () => {
     const types = generateTypes({
       collections: [{ name: "posts", widget: "root", fields: [field] }],
     });
+
     expect(types).toContain(`items: string${"[]".repeat(depth)};`);
   });
 
@@ -241,6 +254,7 @@ describe("Type generation", () => {
         },
         { label, delimiter: "" },
       );
+
       expect(types).toContain("export interface _2026news {");
       expect(types).toContain("related: _2026news;");
       expect(types).toContain("info: _2026newsinfo;");
@@ -258,6 +272,7 @@ describe("Type generation", () => {
       collection: "authors",
       value_field,
     });
+
     const types = generateTypes(
       {
         collections: [
@@ -342,6 +357,7 @@ describe("Type generation", () => {
         },
       ],
     });
+
     expect(types).toContain('"post-id"?: number | "";');
     expect(types).toContain('"post-title": string;');
     expect(types).toContain('"related-post": number;');
@@ -432,9 +448,11 @@ describe("Document body", () => {
           },
         ],
       });
+
       expect(types).toContain(
         "interface posts {\n  sections: posts_sections[];\n  info: posts_info;\n}",
       );
+
       for (const name of ["posts_sections", "posts_info"])
         expect(types).toContain(`interface ${name} {\n  body: string;`);
     },
@@ -480,6 +498,7 @@ describe("File collection relations", () => {
       },
       { label: true, capitalize: true, delimiter: "__" },
     );
+
     expect(types).toContain("interface SiteInfo__Authors");
     expect(types).toContain("ids: number[];");
   });
@@ -502,6 +521,7 @@ describe("File collection relations", () => {
         },
       ],
     });
+
     expect(types).toContain("interface first_general");
     expect(types).toContain("interface second_general");
     expect(types).toContain("a: number;\n  b: boolean;\n  c: any;");
@@ -529,6 +549,7 @@ describe("File collection relations", () => {
       },
       { label: true },
     );
+
     expect(types).toContain("author: number;\n  editor: string;");
   });
 
@@ -546,8 +567,11 @@ describe("File collection relations", () => {
         },
       ],
     };
+
     expect(generateTypes(config)).toContain("author: string;");
+
     last[0] = relation("id", "settings", "first", "id");
+
     expect(() => generateTypes(config)).toThrow(
       "settings/first/id -> settings/second/id -> settings/first/id",
     );
@@ -558,6 +582,7 @@ it("rejects duplicate properties in a nested interface", () => {
   const fields: Field[] = [
     { name: "details", widget: "object", fields: [{ name: "title" }, { name: "title" }] },
   ];
+
   expect(() => generateTypes({ collections: [{ name: "posts", fields }] })).toThrow(
     'Duplicate field "title" in "posts_details"',
   );
@@ -570,7 +595,9 @@ it("continues a field path through a relation to a list", () => {
     { name: "authorId", widget: "relation", collection: "posts", value_field: "links.*.id" },
     { name: "author", widget: "relation", collection: "posts", value_field: "links.*" },
   ];
+
   const types = generateTypes({ collections: [{ name: "posts", fields }] });
+
   expect(types).toContain("authorId: number;");
   expect(types).toContain("author: posts_authors;");
 });
@@ -580,6 +607,7 @@ it("does not use a generated label as a collection name", () => {
     { name: "id", widget: "number" },
     { name: "link", widget: "relation", collection: "Articles", value_field: "id" },
   ];
+
   expect(
     generateTypes({ collections: [{ name: "posts", label: "Articles", fields }] }, { label: true }),
   ).toContain("link: any;");
@@ -588,6 +616,7 @@ it("does not use a generated label as a collection name", () => {
 it.each([Infinity, -Infinity, NaN])("rejects non-finite select values (%s)", (value) => {
   for (const option of [value, { label: "invalid", value }]) {
     const fields: Field[] = [{ name: "status", widget: "select", options: [option] }];
+
     expect(() => generateTypes({ collections: [{ name: "posts", fields }] })).toThrow(
       'Select field "status"',
     );
@@ -606,6 +635,7 @@ it.each([false, true])(
         required: !optional,
       })),
     );
+
     const output = generateTypes({
       collections: [
         {
@@ -640,12 +670,14 @@ it.each([true, false])("follows an optional object relation (object first: %s)",
     collection: "posts",
     value_field: "author.id",
   };
+
   const output = generateTypes({
     collections: [
       { name: "posts", fields: objectFirst ? [author, id] : [id, author] },
       { name: "people", fields: [{ name: "id", widget: "number" }] },
     ],
   });
+
   expect(output).toContain('author?: people | "";');
   expect(output).toContain("authorId: number;");
 });

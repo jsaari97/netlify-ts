@@ -30,6 +30,7 @@ describe("Collection normalization", () => {
     const section = { name: "section", widget: "object", fields: [null] };
     const blocks = { name: "blocks", widget: "list", types: [section] };
     const file = { name: "about", fields: [blocks] };
+
     expect(() => normalizeCollection({ name: "pages", files: [file] })).toThrow(
       'File "about" in collection "pages".fields[0].types[0].fields[0] must be an object with a name string.',
     );
@@ -37,6 +38,7 @@ describe("Collection normalization", () => {
 
   it("reports an invalid single field in a list", () => {
     const list = { name: "tags", widget: "list", field: null };
+
     expect(() => normalizeCollection({ name: "posts", fields: [list] })).toThrow(
       'Collection "posts".fields[0].field must be an object with a name string.',
     );
@@ -93,6 +95,7 @@ describe("Body field format selection", () => {
         { name: "about", file: "about.md", fields },
       ],
     });
+
     expect(data.fields).toEqual(fields);
     expect(about.fields).toEqual([]);
   });
@@ -106,6 +109,7 @@ describe("Body field format selection", () => {
       format,
       files: [{ name: "about", file, fields }],
     });
+
     expect(about.fields).toEqual(expected);
   });
 });

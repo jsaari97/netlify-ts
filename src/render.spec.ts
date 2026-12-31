@@ -4,6 +4,7 @@ import { render, renderDefinition, renderType } from "./render.js";
 describe("TypeScript rendering", () => {
   it("preserves punctuation, escapes and spaces in select values", () => {
     const values = ["one; two", "{ value  }", 'say "yes; please"', "~posts/id", 3];
+
     expect(
       renderDefinition({
         kind: "alias",

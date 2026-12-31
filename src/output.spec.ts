@@ -19,7 +19,9 @@ afterEach(() => {
 
 const expectWrittenAtomically = (file: string) => {
   expect(fs.writeFileSync).toHaveBeenCalledTimes(1);
+
   const [temporary, data, options] = vi.mocked(fs.writeFileSync).mock.calls[0];
+
   expect(path.dirname(temporary as string)).toBe(path.dirname(file));
   expect(data).toBe("dummy data");
   expect(options).toEqual({ encoding: "utf8", flag: "wx" });
@@ -40,6 +42,7 @@ describe("File outputting", () => {
     outputFile(directory, "dummy data");
 
     expect(fs.mkdirSync).toHaveBeenCalledWith(directory, { recursive: true });
+
     expectWrittenAtomically(path.join(directory, OUTPUT_FILENAME));
   });
 
@@ -61,6 +64,7 @@ describe("File outputting", () => {
     const outputPath = path.resolve("__404");
 
     expect(fs.mkdirSync).toHaveBeenCalledWith(outputPath, { recursive: true });
+
     expectWrittenAtomically(path.join(outputPath, OUTPUT_FILENAME));
   });
 
@@ -70,7 +74,9 @@ describe("File outputting", () => {
     });
 
     expect(() => outputFile("./test.ts", "dummy data")).toThrow("rename failed");
+
     const temporary = vi.mocked(fs.writeFileSync).mock.calls[0][0];
+
     expect(unlinkSpy).toHaveBeenCalledWith(temporary);
   });
 });

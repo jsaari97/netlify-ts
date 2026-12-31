@@ -63,6 +63,7 @@ describe("CLI integration", () => {
       if (mode === "symbolic link") symlinkSync(input, output);
 
       const result = runNode([runScript, "config.yml", output], workdir);
+
       expect(readFileSync(input)).toEqual(readFileSync(configPath));
       expect(result.status).toBe(1);
       expect(result.stderr).toContain("overwrite the input file");
@@ -121,6 +122,7 @@ describe("CLI integration", () => {
     const directory = path.join(workdir, "generated.v4");
     mkdirSync(directory);
     const result = runNode([runScript, configPath, directory], workdir);
+
     expect(result.status, result.stderr).toBe(0);
     expect(readFileSync(path.join(directory, "netlify-types.ts"), "utf8")).toBe(
       createNetlifyTypes(configPath),

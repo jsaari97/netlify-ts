@@ -23,6 +23,7 @@ export const outputFile = (outputPath: string, data: string, inputPath?: string)
   const target = path.resolve(outputPath);
   const directory = isDirectoryOutput(outputPath, target);
   const file = directory ? path.join(target, OUTPUT_FILENAME) : target;
+
   fs.mkdirSync(path.dirname(file), { recursive: true });
 
   if (inputPath && isSameFile(inputPath, file)) {
@@ -32,6 +33,7 @@ export const outputFile = (outputPath: string, data: string, inputPath?: string)
   // Write beside the target and rename so an existing symlink is replaced
   // instead of followed, and readers never observe a partial file.
   const temporary = path.join(path.dirname(file), `.${path.basename(file)}.${randomUUID()}.tmp`);
+
   try {
     fs.writeFileSync(temporary, data, { encoding: "utf8", flag: "wx" });
     fs.renameSync(temporary, file);
@@ -41,6 +43,7 @@ export const outputFile = (outputPath: string, data: string, inputPath?: string)
     } catch {
       // The temporary file may not have been created or may already be renamed.
     }
+
     throw error;
   }
 };

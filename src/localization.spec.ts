@@ -32,6 +32,7 @@ it("uses the first collection locale when the global default is implicit", () =>
     i18n: { locales: ["en", "de"], structure: "single_file" },
     collections: [{ name: "posts", fields: [], i18n: { locales: ["fr", "es"] } }],
   });
+
   expect(output).toContain("fr: posts_default;");
   expect(output).toContain("es: posts_translation;");
 });
@@ -56,12 +57,14 @@ it("requires locales when a collection enables localization without global setti
 it("reuses global settings for collections without overrides", () => {
   const resolve = createLocalizationResolver(global);
   const settings = resolve({ name: "posts", fields: [], i18n: true });
+
   expect(settings).toEqual(global);
   expect(resolve({ name: "news", fields: [], i18n: {} })).toBe(settings);
 });
 
 it("uses collection locales and ignores file locale overrides", () => {
   const resolve = createLocalizationResolver(global);
+
   expect(resolve({ name: "posts", fields: [], i18n: overrides })).toEqual(overrides);
   expect(
     resolve({
@@ -80,6 +83,7 @@ it.each(["multiple_files", "multiple_folders"] as const)(
   (structure) => {
     const resolve = createLocalizationResolver({ ...global, structure });
     const file = { name: "about", fields: [] };
+
     expect(() => resolve({ name: "pages", i18n: true, files: [file] })).toThrow(
       "require single_file",
     );
@@ -103,6 +107,7 @@ it.each([true, false])(
       ],
     });
     const translation = translatedType(entry.type, copy);
+
     expect(translation).toMatchObject({
       fields: [
         { name: "title", required: false },
@@ -171,6 +176,7 @@ it("uses the localized file interface with custom names", () => {
     },
     { capitalize: true, delimiter: "" },
   );
+
   expect(output).toContain("target: AuthorDefaultDetails;");
   expect(output).toContain("target?: AuthorTranslationDetails;");
 });

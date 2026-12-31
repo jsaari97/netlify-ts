@@ -5,10 +5,13 @@ export const renderType = (type: ResolvedType): string => {
     case "primitive":
     case "reference":
       return type.name;
+
     case "literal":
       return typeof type.value === "number" ? String(type.value) : JSON.stringify(type.value);
+
     case "union":
       return type.members.map(renderType).join(" | ");
+
     case "array": {
       const item = renderType(type.item);
       return type.item.kind === "union" ? `(${item})[]` : `${item}[]`;
@@ -33,6 +36,7 @@ export const renderDefinition = (definition: ResolvedDefinition): string => {
     ? ["[key: string]: never;"]
     : definition.properties.map(renderProperty);
   const body = fields.length ? `\n  ${fields.join("\n  ")}\n` : "";
+
   return `export interface ${definition.name} {${body}}`;
 };
 

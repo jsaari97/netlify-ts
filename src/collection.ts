@@ -19,6 +19,7 @@ function validateField(field: unknown, path: string, variant = false): void {
     validateFields(field.fields, `${path}.fields`);
     return;
   }
+
   if (field.widget !== "list") return;
 
   if (field.field !== undefined) validateField(field.field, `${path}.field`);
@@ -28,6 +29,7 @@ function validateField(field: unknown, path: string, variant = false): void {
 
 function validateFields(fields: unknown, path: string, variants = false): void {
   if (!isArray(fields)) throw new Error(`${path} must be an array.`);
+
   for (const [index, field] of fields.entries()) {
     validateField(field, `${path}[${index}]`, variants);
   }
@@ -50,6 +52,7 @@ const toRootField = (
 ): NormalizedRoot => {
   if (!isArray(record.fields)) throw new Error(`${context} must have a fields array.`);
   validateFields(record.fields, `${context}.fields`);
+
   // Only the root body is stored outside the front matter.
   const fields = record.fields as Field[];
   return {

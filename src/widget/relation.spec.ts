@@ -52,6 +52,7 @@ describe("Structured relation resolution", () => {
     ["unknown", { kind: "primitive", name: "any" }],
   ] as const)("resolves %s by field name", (field, expected) => {
     const source = object("posts", { author: relation("authors", field) });
+
     expect(resolveRelations([source, ...targets])[0]).toEqual(
       object("posts", { author: expected }),
     );
@@ -64,6 +65,7 @@ describe("Structured relation resolution", () => {
       unknown: relation("missing", "*"),
     });
     const profile = object("authors_profile", { age: number });
+
     expect(resolveRelations([source, authors, profile])[0]).toEqual(
       object("posts", {
         profile: ref("authors_profile"),
@@ -80,6 +82,7 @@ describe("Structured relation resolution", () => {
     });
     source.properties[1].required = false;
     const original = structuredClone(source);
+
     expect(resolveRelations([source, authors])[0]).toEqual({
       ...source,
       properties: [source.properties[0], { name: "author", required: false, type: text }],
@@ -89,6 +92,7 @@ describe("Structured relation resolution", () => {
 
   it("uses mapped collection names and follows explicit references across delimiters", () => {
     const source = object("posts", { city: relation("writers", "address.city") });
+
     const result = resolveRelations(
       [
         source,
@@ -100,6 +104,7 @@ describe("Structured relation resolution", () => {
         delimiter: "__",
       },
     );
+
     expect(result[0]).toEqual(object("posts", { city: text }));
   });
 
@@ -112,6 +117,7 @@ describe("Structured relation resolution", () => {
       groups: array(names),
       urls: array(relation("authors", "images.*.url")),
     });
+
     expect(resolveRelations([input, ...targets])[0]).toEqual(
       object("posts", {
         names: array(text),
@@ -128,6 +134,7 @@ describe("Structured relation resolution", () => {
       names: array(relation("authors", "name.*")),
       firstName: relation("posts", "names.*"),
     });
+
     expect(resolveRelations([posts, ...targets])[0]).toEqual(
       object("posts", { names: array(text), firstName: text }),
     );
@@ -135,6 +142,7 @@ describe("Structured relation resolution", () => {
 
   it.each([false, true])("rejects self references (multiple: %s)", (multiple) => {
     const self = relation("posts", "parent");
+
     expect(() =>
       resolveRelations([object("posts", { parent: multiple ? array(self) : self })]),
     ).toThrow("Circular relation: posts/parent -> posts/parent");
@@ -143,6 +151,7 @@ describe("Structured relation resolution", () => {
   it("reports the complete path of a cycle across collections", () => {
     const posts = object("posts", { author: relation("authors", "post") });
     const writers = object("authors", { post: relation("posts", "author") });
+
     expect(() => resolveRelations([posts, writers])).toThrow(
       "Circular relation: authors/post -> posts/author -> authors/post",
     );
@@ -151,6 +160,7 @@ describe("Structured relation resolution", () => {
   it("allows independent references within a collection", () => {
     const id = relation("posts", "id");
     const posts = object("posts", { id: number, parent: id, related: array(id) });
+
     expect(resolveRelations([posts])[0]).toEqual(
       object("posts", { id: number, parent: number, related: array(number) }),
     );
@@ -159,6 +169,7 @@ describe("Structured relation resolution", () => {
   it("allows a completed relation to occur again in the same path", () => {
     const category = object("category", { parent: relation("category", "*"), id: number });
     const posts = object("posts", { categoryId: relation("category", "parent.parent.id") });
+
     expect(resolveRelations([category, posts])[1]).toEqual(object("posts", { categoryId: number }));
   });
 
@@ -168,6 +179,7 @@ describe("Structured relation resolution", () => {
       tags: relation("authors", "tags"),
       first: relation("posts", "tags.*"),
     });
+
     expect(resolveRelations([posts, authors])[0]).toEqual(
       object("posts", { groups: array(array(text)), tags: array(text), first: text }),
     );
@@ -186,11 +198,13 @@ describe("Structured relation resolution", () => {
     const path = "parent.".repeat(10000) + "id";
     const category = object("category", { parent: ref("category"), id: number });
     const posts = object("posts", { categoryId: relation("category", path) });
+
     expect(resolveRelations([category, posts])[1]).toEqual(object("posts", { categoryId: number }));
   });
 
   it("uses any for a missing collection and preserves the array", () => {
     const posts = object("posts", { authors: array(relation("missing", "name")) });
+
     expect(resolveRelations([posts])).toEqual([
       object("posts", { authors: array({ kind: "primitive", name: "any" }) }),
     ]);
@@ -207,6 +221,7 @@ it("uses the file name map before looking up the relation field", () => {
   const fileNames = new Map([["settings", new Map([["general", "SiteInfo"]])]]);
   const posts = object("posts", { cost: { ...relation("settings", "cost"), file: "general" } });
   const [resolved] = resolveRelations([posts, object("SiteInfo", { cost: number })], { fileNames });
+
   expect(resolved).toEqual(object("posts", { cost: number }));
 });
 
@@ -218,6 +233,7 @@ it.each([true, false])(
       const target = { ...relation("authors", "details"), translated };
       return object(name, { first: target, again: target });
     });
+
     const result = resolveRelations(
       [
         ...callers,
@@ -230,6 +246,7 @@ it.each([true, false])(
         ]),
       },
     );
+
     expect(result).toContainEqual(
       object("Default", { first: ref("OriginalDetails"), again: ref("OriginalDetails") }),
     );

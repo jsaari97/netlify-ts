@@ -92,6 +92,7 @@ function finishPath(path: PathFrame, type: CachedResult["type"], arrayDepth: num
   // Cache the target before applying the caller's empty value and outer arrays.
   const target: CachedResult = { kind: "cached", type, arrayDepth };
   path.cache.set(path.field, target);
+
   const caller = callerValue(target, path.single);
   return { type: caller.type, arrayDepth: caller.arrayDepth + path.outerArrayDepth };
 }
@@ -105,12 +106,15 @@ function createPathStack() {
       if (active.has(path.reference)) {
         throw new Error(`Circular relation: ${[...active, path.reference].join(" -> ")}`);
       }
+
       active.add(path.reference);
       paths.push(path);
     },
+
     current() {
       return paths.at(-1);
     },
+
     pop() {
       const path = paths.pop();
       if (path) active.delete(path.reference);
@@ -160,6 +164,7 @@ export const resolveRelations = (
         `Invalid relation reference "${collection}/${field}". Expected collection/field.`,
       );
     }
+
     if (field.includes("{{")) return { kind: "primitive", name: "string" };
 
     const target = resolveTarget(relation, options);
@@ -185,10 +190,12 @@ export const resolveRelations = (
     // A further path key can only refer to the populated object.
     type = unwrapSingleNonEmptyMember(type);
     const parent = type.kind === "reference" ? type.name : path.interfaceName;
+
     // Keep the flattened name for later keys even if this property is missing.
     path.interfaceName = `${parent}${delimiter}${key}`;
     const property = interfaces.get(parent)?.get(key);
     if (property) return property;
+
     return interfaces.has(path.interfaceName)
       ? { kind: "reference", name: path.interfaceName }
       : { kind: "primitive", name: "any" };
@@ -207,6 +214,7 @@ export const resolveRelations = (
 
       if (type.kind === "relation") {
         const target = parseRelation(type, arrayDepth);
+
         if (target.kind === "primitive") {
           type = target;
         } else if (target.kind === "cached") {
@@ -242,6 +250,7 @@ export const resolveRelations = (
     if (definition.kind === "alias") {
       return { ...definition, type: resolveTypeNode(definition.type) };
     }
+
     const properties = definition.properties.map((property) => ({
       ...property,
       type: resolveTypeNode(property.type),

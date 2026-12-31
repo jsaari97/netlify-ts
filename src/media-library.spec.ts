@@ -32,6 +32,7 @@ describe("Media library configuration", () => {
       multiple: boolean;
     }
     const config: Settings = { multiple: true };
+
     const types = createNetlifyTypes({
       media_library: { name: "test", config: { cloud_name: "example" } },
       collections: [
@@ -64,6 +65,7 @@ it("keeps global multiple and Cloudinary removal behavior out of other providers
       },
     ],
   });
+
   expect(output).toContain("image: string;");
   expect(output).toContain("files?: string[];");
 });

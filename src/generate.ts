@@ -18,6 +18,7 @@ const validateDefinitions = (definitions: readonly Definition[]): void => {
       );
     }
     names.add(name);
+
     if (definition.kind === "interface") {
       const fields = new Set<string>();
       for (const property of definition.properties) {
@@ -36,6 +37,7 @@ export const generateTypes = (config: NetlifyCMSConfig, options: NetlifyTsOption
 
   const resolve = resolveWidget(mediaLibrarySettings(config));
   const resolveLocalization = createLocalizationResolver(config.i18n);
+
   const widgets = config.collections.flatMap((collection) => {
     const localization = resolveLocalization(collection);
     return normalizeCollection(collection, localization?.structure === "single_file").map(
@@ -47,6 +49,7 @@ export const generateTypes = (config: NetlifyCMSConfig, options: NetlifyTsOption
       }),
     );
   });
+
   const { definitions, ...targets } = buildDefinitions(widgets, options);
   validateDefinitions(definitions);
 

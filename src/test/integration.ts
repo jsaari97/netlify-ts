@@ -6,6 +6,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 export const projectRoot = path.resolve(import.meta.dirname, "../..");
+
 export const runNode = (args: string[], cwd: string) =>
   spawnSync(process.execPath, args, {
     cwd,
@@ -23,6 +24,7 @@ export function compileTypes(workdir: string, args: string[]) {
     [fileURLToPath(import.meta.resolve("typescript/bin/tsc")), "--strict", ...args],
     workdir,
   );
+
   expect(compiler.status, compiler.stdout + compiler.stderr).toBe(0);
 }
 

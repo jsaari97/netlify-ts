@@ -6,11 +6,13 @@ describe("Program API", () => {
   describe("Synchronous", () => {
     it("uses collection names by default", () => {
       const types = createNetlifyTypes("kitchen-sink.yml");
+
       expect(types).toContain("export interface posts {\n  title: string;");
     });
 
     it("uses the singular label when labels are enabled", () => {
       const types = createNetlifyTypes("kitchen-sink.yml", { label: true });
+
       expect(types).toContain("export interface Post {");
     });
 
@@ -24,11 +26,13 @@ describe("Program API", () => {
           },
         ],
       });
+
       expect(types).toContain("export interface articles {\n  published: boolean;\n}");
     });
 
     it("should throw error", () => {
       const t = () => createNetlifyTypes("404");
+
       expect(t).toThrow();
     });
   });
@@ -48,6 +52,7 @@ describe("Decap string fields", () => {
         },
       ],
     });
+
     expect(types).toContain("title: string;\n  summary?: string;\n  id: string;");
   });
 

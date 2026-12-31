@@ -1,6 +1,12 @@
 {
-  "plugins": ["typescript"],
+  "plugins": ["typescript", "vitest"],
   "rules": {
+    "vitest/expect-expect": "off",
+    "vitest/valid-expect": "off",
+    "vitest/require-to-throw-message": "off",
+    "vitest/padding-around-test-blocks": "error",
+    "vitest/padding-around-describe-blocks": "error",
+    "vitest/padding-around-expect-groups": "error",
     "no-var": "error",
     "prefer-const": "error",
     "prefer-rest-params": "error",

@@ -37,6 +37,7 @@ describe("Widget transformation", () => {
       [widget("posts", [widget("title", "string")], { singularLabel: "Post" })],
       { label: true },
     );
+
     expect(collectionNames.get("posts")).toBe("Post");
     expect(definitions).toEqual([
       { kind: "interface", name: "Post", properties: [property("title", text)] },
@@ -65,6 +66,7 @@ describe("Widget transformation", () => {
     "keeps %s fields and their arrays",
     (name) => {
       const type = { kind: "primitive", name } as const;
+
       expect(build([widget("value", name), list("items", name)])).toEqual([
         {
           kind: "interface",
@@ -78,6 +80,7 @@ describe("Widget transformation", () => {
   describe("Fields named body", () => {
     it("keeps nested body and sibling fields", () => {
       const section = widget("section", [widget("body", "string"), widget("title", "string")]);
+
       expect(build([section])[0]).toEqual({
         kind: "interface",
         name: "parent_section",
@@ -104,6 +107,7 @@ describe("Widget transformation", () => {
 
   it("makes the outer list optional when an intermediate list is optional", () => {
     const row = widget("row", widget("cell", "string"), { multiple: true, required: false });
+
     expect(build([list("grid", row)])).toEqual([
       {
         kind: "interface",
@@ -116,6 +120,7 @@ describe("Widget transformation", () => {
   it("keeps an optional array relation unresolved until all collections are available", () => {
     const relation = { kind: "relation", collection: "posts", field: "some.path" } as const;
     const field = widget("items", relation, { required: false, multiple: true });
+
     expect(build([field])).toEqual([
       {
         kind: "interface",
@@ -165,6 +170,7 @@ describe("Widget transformation", () => {
     ["__", "parent__child__grandchild__item"],
   ])("passes delimiter %j through nested single-field lists", (delimiter, name) => {
     const item = widget("item", [widget("prop", "string")]);
+
     expect(build([list("child", list("grandchild", item))], { delimiter })).toEqual([
       { kind: "interface", name, properties: [property("prop", text)] },
       {
@@ -178,6 +184,7 @@ describe("Widget transformation", () => {
   it("keeps the names and optionality of nested lists of objects", () => {
     const row = widget("row", [widget("label", "string")], { multiple: true, required: false });
     const child = list("child", [widget("title", "string"), list("items", row)]);
+
     expect(build([child])).toEqual([
       { kind: "interface", name: "parent_child_items_row", properties: [property("label", text)] },
       {
@@ -199,6 +206,7 @@ describe("Widget transformation", () => {
   it("builds a single-field list of objects with nested fields", () => {
     const item = widget("item", [widget("prop", "boolean")]);
     const child = list("child", list("grandchild", [item]));
+
     expect(build([child])).toEqual([
       {
         kind: "interface",
@@ -246,6 +254,7 @@ describe("Widget transformation", () => {
     [{ delimiter: "__" }, {}, "parent__users"],
   ] as const)("applies naming options %j and labels %j", (options, labels, name) => {
     const users = widget("users", [widget("name", "string")], { multiple: true, ...labels });
+
     expect(build([users], options)).toEqual([
       { kind: "interface", name, properties: [property("name", text)] },
       {
@@ -265,6 +274,7 @@ describe("Widget transformation", () => {
     });
     const first = label ? "parent_list_typeOne" : "parent_list_one";
     const second = label ? "parent_list_typeTwo" : "parent_list_two";
+
     expect(
       build([list("list", { kind: "typedList", typeKey: "__typename", variants: [one, two] })], {
         label,

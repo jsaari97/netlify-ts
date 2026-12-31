@@ -10,10 +10,13 @@ import type { NetlifyTsOptions } from "./types.js";
 
 const generateFile = (input: string, output: string, options: NetlifyTsOptions) => {
   const spinner = ora("Loading config").start();
+
   try {
     const config = loadConfig(input);
+
     spinner.succeed().start("Generating types");
     const types = generateTypes(config, options);
+
     spinner.succeed().start("Saving file");
     outputFile(output, types, input);
     spinner.succeed();

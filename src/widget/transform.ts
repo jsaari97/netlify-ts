@@ -34,6 +34,7 @@ function resolveRootNames(collections: RootWidget[], nameOf: NameOf) {
   const roots: RootEntry[] = collections.map((root) => ({ root, name: nameOf(root) }));
   const generatedCounts = new Map<string, number>();
   const sourceCounts = new Map<string, number>();
+
   for (const { root, name } of roots) {
     generatedCounts.set(name.value, (generatedCounts.get(name.value) ?? 0) + 1);
     sourceCounts.set(root.name, (sourceCounts.get(root.name) ?? 0) + 1);
@@ -44,6 +45,7 @@ function resolveRootNames(collections: RootWidget[], nameOf: NameOf) {
     if ((generatedCounts.get(entry.name.value) ?? 0) > 1) {
       entry.name = nameOf(entry.root, nameOf({ name: parent }));
     }
+
     const files = fileNames.get(parent) ?? new Map<string, string>();
     files.set(entry.root.name, entry.name.value);
     fileNames.set(parent, files);
@@ -52,6 +54,7 @@ function resolveRootNames(collections: RootWidget[], nameOf: NameOf) {
   for (const entry of roots) {
     const parent = entry.root.fileCollection;
     if (parent !== undefined) registerFileRoot(entry, parent);
+
     // Preserve direct lookup by the original name for unambiguous roots.
     if (parent === undefined || sourceCounts.get(entry.root.name) === 1) {
       collectionNames.set(entry.root.name, entry.name.value);
@@ -67,6 +70,7 @@ export const buildDefinitions = (collections: RootWidget[], options: NetlifyTsOp
 
   function buildProperties(value: WidgetType, parent: GeneratedName): Property[] {
     if (value.kind !== "fields") throw new Error(`Expected an object for "${parent.value}".`);
+
     return value.fields.map((field) => buildProperty(field, parent));
   }
 
@@ -101,6 +105,7 @@ export const buildDefinitions = (collections: RootWidget[], options: NetlifyTsOp
         members: value.options.map((option) => ({ kind: "literal", value: option })),
       },
     });
+
     return { kind: "reference", name: alias.value };
   }
 
@@ -131,6 +136,7 @@ export const buildDefinitions = (collections: RootWidget[], options: NetlifyTsOp
       if (item.multiple) dimensions++;
       item = item.type;
       name = nameOf(item, name);
+
       // A single-field list has only one property to carry optionality.
       required &&= item.required;
     }
@@ -160,6 +166,7 @@ export const buildDefinitions = (collections: RootWidget[], options: NetlifyTsOp
 
   const { roots, collectionNames, fileNames } = resolveRootNames(collections, nameOf);
   const localizedTargets = new Map<string, { default: string; translation: string }>();
+
   function addInterface(value: WidgetType, name: GeneratedName): Reference {
     definitions.push({
       kind: "interface",
@@ -167,6 +174,7 @@ export const buildDefinitions = (collections: RootWidget[], options: NetlifyTsOp
       properties: buildProperties(value, name),
       emptyTranslation: value.kind === "fields" && value.emptyTranslation,
     });
+
     return { kind: "reference", name: name.value };
   }
 
@@ -177,6 +185,7 @@ export const buildDefinitions = (collections: RootWidget[], options: NetlifyTsOp
       nameOf({ name: "translation" }, name),
     );
     localizedTargets.set(name.value, { default: original.name, translation: translation.name });
+
     const { structure, locales, default_locale } = settings;
     if (structure === "single_file") {
       definitions.push({
@@ -190,6 +199,7 @@ export const buildDefinitions = (collections: RootWidget[], options: NetlifyTsOp
       });
       return;
     }
+
     definitions.push({
       kind: "alias",
       name: name.value,

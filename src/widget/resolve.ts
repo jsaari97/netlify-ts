@@ -37,9 +37,11 @@ export const resolveWidget =
       label: field.label,
       singularLabel: field.label_singular,
     };
+
     if (field.widget === "image" || field.widget === "file") {
       return { ...common, ...resolveMedia(field, options) };
     }
+
     return { ...common, multiple: isMultipleWidget(field), type: resolveType(field, options) };
   };
 
@@ -58,19 +60,23 @@ export const resolveType = (field: Field, options: MediaLibrarySettings = {}): W
     case "map":
     case "file":
       return primitive("string");
+
     case "number":
       return resolveNumberType(field);
     case "boolean":
       return primitive("boolean");
     case "code":
       return resolveCodeType(field);
+
     case "list":
       return resolveListType(field, options);
     case "select":
       return resolveSelectType(field);
+
     case "object":
     case "root":
       return { kind: "fields", fields: field.fields.map(resolveWidget(options)) };
+
     case "relation":
       return {
         kind: "relation",
@@ -80,6 +86,7 @@ export const resolveType = (field: Field, options: MediaLibrarySettings = {}): W
         // The input type requires one key. The relation resolver validates YAML paths.
         field: (field.value_field ?? field.valueField)!,
       };
+
     case "hidden":
     default:
       // Unknown widgets in YAML resolve to any by default.
@@ -133,6 +140,7 @@ function selectOptionValue(
 ): string | number {
   const value = typeof option === "object" ? option?.value : option;
   if (typeof value === "string" || Number.isFinite(value)) return value;
+
   throw new Error(
     `Select field "${fieldName}" requires a string or finite number at options[${index}].`,
   );

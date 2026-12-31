@@ -22,9 +22,11 @@ function validateLocalization(
 ): asserts config is LocalizationConfig {
   const { locales, default_locale, structure } = config;
   validateLocales(locales);
+
   if (default_locale != null && !locales.includes(default_locale)) {
     throw new Error(`Default locale "${default_locale}" is not in the locale list.`);
   }
+
   if (structure !== undefined && !LOCALIZATION_STRUCTURES.has(structure)) {
     throw new Error(`Invalid localization structure "${structure}".`);
   }
@@ -47,6 +49,7 @@ function validateFileStructure(collection: Collection, settings: Localization) {
     if (!config || typeof config !== "object") return false;
     return Boolean(config.structure) && config.structure !== "single_file";
   });
+
   const hasInvalidStructure = settings.structure !== "single_file" || hasInvalidFileOverride;
   if (hasInvalidStructure) {
     throw new Error("Localized file collections require single_file.");
@@ -97,15 +100,19 @@ export function translatedType(
   switch (type.kind) {
     case "fields": {
       if (type.atomic) return type;
+
       const fields = type.fields
         .filter((field) => includeTranslatedField(field, copyDuplicates, inRow))
         .map((field) => translateField(field, copyDuplicates, inRow));
+
       return { ...type, fields, emptyTranslation: fields.length === 0 };
     }
+
     case "relation":
       return { ...type, translated: true };
     case "widget":
       return { ...type, type: translatedType(type.type, copyDuplicates, true) };
+
     case "typedList":
       return {
         ...type,
@@ -114,6 +121,7 @@ export function translatedType(
           type: translatedType(variant.type, copyDuplicates, true),
         })),
       };
+
     default:
       return type;
   }
