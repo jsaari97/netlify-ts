@@ -1,3 +1,4 @@
+import type { Field } from "./fields.js";
 import type { PrimitiveName, Relation, ResolvedType } from "./definitions.js";
 
 export interface PrimitiveType {
@@ -32,6 +33,7 @@ export type WidgetType =
   | TypedList;
 
 export interface Widget {
+  i18n?: Field["i18n"];
   kind: "widget";
   name: string;
   required: boolean;

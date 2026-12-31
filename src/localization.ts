@@ -1,4 +1,4 @@
-import type { Collection } from "./types.js";
+import type { Collection, Widget } from "./types.js";
 import type { LocalizationConfig } from "./types/config.js";
 
 export type Localization = Required<LocalizationConfig>;
@@ -42,4 +42,16 @@ export function collectionLocalization(collection: Collection, global?: Localiza
       throw new Error("Localized file collections require single_file.");
   }
   return settings;
+}
+
+// Resolve widget values first. Omitting a translation does not permit clearing a required value.
+export function translatedEntry(entry: Widget, copyDuplicates: boolean): Widget {
+  if (entry.type.kind !== "fields") throw new Error("Expected an object for a localized entry.");
+  const fields = entry.type.fields
+    .filter(
+      ({ i18n }) =>
+        i18n === true || i18n === "translate" || (copyDuplicates && i18n === "duplicate"),
+    )
+    .map((field) => ({ ...field, required: false }));
+  return { ...entry, type: { kind: "fields", fields } };
 }

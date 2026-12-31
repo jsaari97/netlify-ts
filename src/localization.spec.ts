@@ -1,6 +1,7 @@
+import { resolveWidget } from "./widget.js";
 import { expect, it } from "vitest";
 import { generateTypes } from "./generate.js";
-import { collectionLocalization } from "./localization.js";
+import { collectionLocalization, translatedEntry } from "./localization.js";
 
 const i18n = {
   locales: ["en", "pt-BR"],
@@ -66,5 +67,34 @@ it.each(["multiple_files", "multiple_folders"] as const)(
         global,
       ),
     ).toThrow("require single_file");
+  },
+);
+
+it.each([true, false])(
+  "keeps typed values in partial translations (copy duplicates: %s)",
+  (copy) => {
+    const entry = resolveWidget()({
+      name: "post",
+      widget: "root",
+      fields: [
+        { name: "title", i18n: true },
+        { name: "id", widget: "number", i18n: "duplicate" },
+        { name: "private", i18n: "none" },
+        { name: "rating", widget: "number", i18n: "translate" },
+      ],
+    });
+    const translation = translatedEntry(entry, copy);
+    expect(translation.type).toMatchObject({
+      fields: [
+        { name: "title", required: false },
+        ...(copy
+          ? [{ name: "id", required: false, type: { kind: "primitive", name: "number" } }]
+          : []),
+        { name: "rating", required: false, type: { kind: "primitive", name: "number" } },
+      ],
+    });
+    expect(entry.type).toMatchObject({
+      fields: [{ required: true }, { required: true }, { required: true }, { required: true }],
+    });
   },
 );

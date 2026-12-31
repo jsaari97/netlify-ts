@@ -43,6 +43,7 @@ export const resolveWidget =
     return {
       kind: "widget",
       name: field.name,
+      i18n: field.i18n,
       required: field.widget !== "hidden" && field.required !== false,
       label: field.label,
       singularLabel: field.label_singular,
