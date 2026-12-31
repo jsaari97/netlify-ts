@@ -1,3 +1,4 @@
+import { translatedEntry, type Localization } from "../localization.js";
 import { wrapArrays } from "./array.js";
 import type { SelectType, TypedList, Widget, WidgetType } from "../types/widgets.js";
 import { createNaming, type GeneratedName } from "./naming.js";
@@ -12,7 +13,11 @@ import type { NetlifyTsOptions } from "../types.js";
 
 const isNestedWidget = (value: WidgetType): value is Widget => value.kind === "widget";
 
-type RootWidget = Widget & { fileCollection?: string };
+type RootWidget = Widget & {
+  fileCollection?: string;
+  localization?: Localization;
+  copyDuplicates?: boolean;
+};
 
 function resolveRootNames(
   collections: RootWidget[],
@@ -149,11 +154,29 @@ export const buildDefinitions = (collections: RootWidget[], options: NetlifyTsOp
   }
 
   const { roots, collectionNames, fileNames } = resolveRootNames(collections, nameOf);
-  for (const { root, name } of roots) {
+  function addEntry(root: Widget, name: GeneratedName): ResolvedType {
     definitions.push({
       kind: "interface",
       name: name.value,
       properties: buildProperties(root.type, name),
+    });
+    return { kind: "reference", name: name.value };
+  }
+
+  for (const { root, name } of roots) {
+    if (!root.localization || root.localization.structure === "single_file") {
+      addEntry(root, name);
+      continue;
+    }
+    const original = addEntry(root, nameOf({ name: "default" }, name));
+    const translation = addEntry(
+      translatedEntry(root, root.copyDuplicates ?? true),
+      nameOf({ name: "translation" }, name),
+    );
+    definitions.push({
+      kind: "alias",
+      name: name.value,
+      type: { kind: "union", members: [original, translation] },
     });
   }
 

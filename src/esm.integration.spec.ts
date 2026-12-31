@@ -400,6 +400,49 @@ describe("ESM integration", () => {
     checkTypes(workdir);
   });
 
+  function localizedTypes(config: NetlifyCMSConfig, assignments: string) {
+    const workdir = createWorkdir();
+    const file = path.join(workdir, "config.yml");
+    writeFileSync(file, dump(config));
+    const output = createNetlifyTypes(config);
+    expect(createNetlifyTypes(file)).toBe(output);
+    writeFileSync(path.join(workdir, "types.ts"), output + assignments);
+    checkTypes(workdir);
+    return output;
+  }
+
+  const localizedFields = [
+    { name: "title", i18n: true },
+    { name: "subtitle", i18n: true },
+    { name: "id", widget: "number", i18n: "duplicate" },
+    { name: "internal", i18n: "none" },
+    { name: "body", widget: "markdown", i18n: true },
+  ] satisfies import("./types.js").Field[];
+
+  it.each(["multiple_files", "multiple_folders"] as const)(
+    "exports distinct entries for %s",
+    (structure) => {
+      const output = localizedTypes(
+        {
+          i18n: { structure, locales: ["en", "de"] },
+          collections: [{ name: "Post", i18n: true, fields: localizedFields }],
+        },
+        `
+      const original: Post_default = {title:"Hello",subtitle:"World",id:11,internal:"draft"};
+      const missing: Post_translation = {};
+      const partial: Post_translation = {title:"Hallo"};
+      const file: Post = Math.random() ? original : partial;
+      // @ts-expect-error The default entry needs the other fields.
+      const incomplete: Post_default = {title:"Hello"};
+      // @ts-expect-error This value belongs only to the default entry.
+      const invalid: Post_translation = {internal:"draft"};
+    `,
+      );
+      expect(output).toContain("export type Post = Post_default | Post_translation;");
+      expect(output).not.toContain("body");
+    },
+  );
+
   function checkTypes(workdir: string) {
     const compiler = runNode(
       [
