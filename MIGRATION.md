@@ -17,7 +17,8 @@ The v3 CLI preferred labels. The v4 CLI and API both use names by default. For e
 Check imports even if you use labels. The generator formats each name segment separately. For example, `posts_meta` becomes `posts__meta` for the field `_meta`. Reserved names and names that start with a digit get an underscore prefix. File entries with conflicting names get a collection prefix. Rename fields or change the naming options if generated names still conflict.
 
 Use a separate output file. The CLI rejects the input file as an output path.
-If the output path is a symbolic link, the CLI replaces the link. To update the target file, specify its path directly.
+If the output directory is a symbolic link, the CLI writes `netlify-types.ts` in the target directory and keeps the link.
+If the output file is a symbolic link, the CLI replaces the link. To update the target file, specify its path directly.
 
 The YAML loader uses the core schema with merge keys. It rejects circular references and limits configuration size and depth.
 Use an empty delimiter or characters that are valid inside a TypeScript identifier.

@@ -16,7 +16,7 @@ const isDirectoryOutput = (outputPath: string, target: string): boolean => {
   if (!path.extname(target) || outputPath.endsWith("/") || outputPath.endsWith(path.sep)) {
     return true;
   }
-  return fs.lstatSync(target, { throwIfNoEntry: false })?.isDirectory() ?? false;
+  return fs.statSync(target, { throwIfNoEntry: false })?.isDirectory() ?? false;
 };
 
 export const outputFile = (outputPath: string, data: string, inputPath?: string): void => {

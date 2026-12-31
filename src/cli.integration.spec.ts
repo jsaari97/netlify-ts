@@ -72,7 +72,23 @@ describe("CLI integration", () => {
     },
   );
 
-  it("replaces an output symlink instead of overwriting its target", () => {
+  it("writes through a directory symlink with a period in its name", () => {
+    const workdir = createWorkdir();
+    const directory = path.join(workdir, "generated");
+    const link = path.join(workdir, "generated.types");
+    mkdirSync(directory);
+    symlinkSync(directory, link, "dir");
+
+    const result = runNode([runScript, configPath, link], workdir);
+
+    expect(result.status, result.stderr).toBe(0);
+    expect(lstatSync(link).isSymbolicLink()).toBe(true);
+    expect(readFileSync(path.join(directory, "netlify-types.ts"), "utf8")).toBe(
+      createNetlifyTypes(configPath),
+    );
+  });
+
+  it("replaces an output file symlink instead of overwriting its target", () => {
     const workdir = createWorkdir();
     const victim = path.join(workdir, "victim.txt");
     const output = path.join(workdir, "types.ts");
