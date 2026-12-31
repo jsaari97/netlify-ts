@@ -1,7 +1,7 @@
 {
   "name": "netlify-ts",
   "version": "3.0.1",
-  "description": "Turn your Decap CMS (formerly Netlify CMS) collections into TypeScript typings!",
+  "description": "Generate TypeScript interfaces and type aliases from a Decap CMS configuration.",
   "repository": "jsaari97/netlify-ts",
   "type": "module",
   "main": "lib/index.js",
@@ -14,18 +14,21 @@
   },
   "author": "Jim Saari",
   "keywords": [
-    "netlify",
-    "decap",
-    "cms",
+    "decap-cms",
+    "netlify-cms",
     "typescript",
-    "types",
-    "generate"
+    "typegen",
+    "type-generation",
+    "code-generation",
+    "cms",
+    "cli"
   ],
   "license": "MIT",
   "bin": "./bin/run.js",
   "files": [
     "/bin",
-    "/lib"
+    "/lib",
+    "MIGRATION.md"
   ],
   "scripts": {
     "prebuild": "rm -rf lib",
