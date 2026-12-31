@@ -1,7 +1,7 @@
 import type { PrimitiveName, ResolvedType } from "../types/definitions.js";
 import type { Field } from "../types.js";
 import type { Widget, WidgetType } from "../types/widgets.js";
-import type { MediaLibrarySettings } from "../media-library.js";
+import { resolveMedia, type MediaLibrarySettings } from "../media-library.js";
 
 const primitive = (name: PrimitiveName): WidgetType => ({ kind: "primitive", name });
 
@@ -13,52 +13,24 @@ const stringWidget = (name: string, required = true): Widget => ({
   type: primitive("string"),
 });
 
-const isMultiple = (field: Field, options: MediaLibrarySettings): boolean => {
-  switch (field.widget) {
-    case "list":
-      return true;
-    case "select":
-    case "relation":
-      return Boolean(field.multiple);
-    case "file":
-    case "image":
-      return Boolean(
-        (options.provider === "cloudinary" && options.multiple) ||
-        (options.provider && field.media_library?.config?.multiple),
-      );
-    default:
-      return false;
-  }
-};
-
 export const resolveWidget =
   (options: MediaLibrarySettings = {}) =>
   (field: Field): Widget => {
-    const multiple = isMultiple(field, options);
-    const removable =
-      multiple &&
-      field.required === false &&
-      options.provider === "cloudinary" &&
-      (field.widget === "image" || field.widget === "file");
-    return {
-      kind: "widget",
+    const common = {
+      kind: "widget" as const,
       name: field.name,
       i18n: field.i18n,
       required: field.widget !== "hidden" && field.required !== false,
       label: field.label,
       singularLabel: field.label_singular,
-      // Remove all clears the entire array. An enclosing list adds its own dimension.
-      multiple: multiple && !removable,
-      type: removable
-        ? {
-            kind: "union",
-            members: [
-              { kind: "array", item: { kind: "primitive", name: "string" } },
-              { kind: "literal", value: "" },
-            ],
-          }
-        : resolveType(field, options),
     };
+    if (field.widget === "image" || field.widget === "file") {
+      return { ...common, ...resolveMedia(field, options) };
+    }
+    const multiple =
+      field.widget === "list" ||
+      ((field.widget === "select" || field.widget === "relation") && Boolean(field.multiple));
+    return { ...common, multiple, type: resolveType(field, options) };
   };
 
 export const resolveType = (field: Field, options: MediaLibrarySettings = {}): WidgetType => {
