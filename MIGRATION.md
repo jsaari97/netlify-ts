@@ -16,9 +16,18 @@ The v3 CLI preferred labels. The v4 CLI and API both use names by default. For e
 
 Check imports even if you use labels. The generator formats each name segment separately. For example, `posts_meta` becomes `posts__meta` for the field `_meta`. Reserved names and names that start with a digit get an underscore prefix. File entries with conflicting names get a collection prefix. Rename fields or change the naming options if generated names still conflict.
 
-The [README example](README.md#config-object) uses the package default export. Import generated interfaces from your output file.
+Use a separate output file. The CLI rejects the input file as an output path.
+If the output path is a symbolic link, the CLI replaces the link. To update the target file, specify its path directly.
+
+The YAML loader uses the core schema with merge keys. It rejects circular references and limits configuration size and depth.
+Use an empty delimiter or characters that are valid inside a TypeScript identifier.
+
+The [README example](README.md#config-object) uses the package default export. The package does not export a named configuration type. Import generated interfaces from your output file.
 
 ## 2. Handle missing and cleared values
+
+Enable `strictNullChecks` in TypeScript. The `?` symbol permits a missing property.
+A cleared field can still have a value. For example, an empty code editor can save `{ "code": "" }` with the default keys.
 
 These examples show the property types before and after generation. `Status` represents a generated select alias.
 
@@ -57,6 +66,9 @@ const photo = Array.isArray(post.photos) ? post.photos[0] : undefined;
 
 A numeric default of `42` does not permit the string `"42"`. For a nonnumeric string default, check the value before conversion. For hidden fields, check both the presence and the type of the saved value. Existing entries can contain values that differ from the default.
 
+For code fields, you can set `keys.code` or `keys.lang` independently. The other key keeps its default.
+With `output_code_only: true`, the result is a string.
+
 For selects, replace a check such as `post.status !== undefined` with `post.status != null` to exclude both missing and cleared values. Use `post.tags ?? []` if both cases mean an empty selection. A list of optional multiple selects can contain `[null]`. Its item type is `Status[] | null`. A selection cannot contain a null item.
 
 ## 3. Check relations and media
@@ -79,9 +91,13 @@ Use `value_field` for the saved relation value. Keep `valueField` in older confi
 
 The tests use saved values for TOML. They do not test a TOML parser. For Markdown, pass only the front matter as the generated entry. Version 3 could omit nested text fields named `body`. Version 4 keeps them. Add these fields to test data when required.
 
-The generated `datetime` and legacy `date` types are strings. The installed `js-yaml` parser reads the unquoted timestamp `2025-02-03T10:15:00Z` as a string in YAML and YAML front matter. If your parser returns a date object, convert it at the parser boundary or configure it to preserve the string. Check the time zone before conversion.
+Use `datetime` for new fields. Both `datetime` and the deprecated `date` widget generate strings. The installed `js-yaml` parser reads the unquoted timestamp `2025-02-03T10:15:00Z` as a string in YAML and YAML front matter. If your parser returns a date object, convert it at the parser boundary or configure it to preserve the string. Check the time zone before conversion.
 
 ## 5. Select the locale
+
+Set `i18n.locales` and enable `i18n` on each localized collection.
+The first locale is the default unless you specify `default_locale`. The default must be in the locale list.
+Localized file collections require `single_file`.
 
 For a localized `posts` collection with English as the default and German as a translation, v3 generated a flat entry. With `single_file`, v4 requires both keys. The German object can be empty.
 
@@ -113,4 +129,4 @@ Use the union `posts` only when the locale is unknown. A partial translation can
 
 Fields without a widget and the `richtext` and `uuid` widgets now give `string` instead of `any`. An explicit unknown YAML widget still gives `any`. Check custom widgets and serializers separately.
 
-New variable list items require the discriminator, normally `type` or the configured `typeKey`. Older items can lack it. Check those entries and supply the correct discriminator before you use the generated union. The generator does not enforce minimum array lengths, selection order or editor validation rules.
+New variable list items require the discriminator, normally `type` or the configured `typeKey`. Do not use the discriminator name for another field in the same item. Older items can lack the discriminator. Check those entries and supply the correct discriminator before you use the generated union. The generator does not enforce minimum array lengths, selection order or editor validation rules.
