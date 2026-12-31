@@ -1,4 +1,4 @@
-import { dump } from "js-yaml";
+import { dump, load } from "js-yaml";
 import type { Field, NetlifyCMSConfig } from "./types.js";
 import { render } from "./render.js";
 import { resolveRelations } from "./widget/relation.js";
@@ -603,6 +603,86 @@ describe("ESM integration", () => {
     `,
     );
     expect(output).toContain("export interface Unchanged {}");
+  });
+  it("compiles and runs the README example through the package default export", () => {
+    const workdir = createWorkdir();
+    const readme = readFileSync(path.join(projectRoot, "README.md"), "utf8");
+    const section = readme.split("### Config object")[1].split("# Options")[0];
+    const [example, expected] = Array.from(
+      section.matchAll(/```ts\n([\s\S]*?)```/g),
+      (match) => match[1],
+    );
+    mkdirSync(path.join(workdir, "node_modules"));
+    symlinkSync(projectRoot, path.join(workdir, "node_modules", "netlify-ts"), "junction");
+    writeFileSync(path.join(workdir, "example.mts"), example);
+    const compiler = runNode(
+      [
+        fileURLToPath(import.meta.resolve("typescript/bin/tsc")),
+        "--strict",
+        "--module",
+        "NodeNext",
+        "--target",
+        "ES2022",
+        "example.mts",
+      ],
+      workdir,
+    );
+    expect(compiler.status, compiler.stdout + compiler.stderr).toBe(0);
+    const result = runNode(["example.mjs"], workdir);
+    expect(result.status, result.stderr).toBe(0);
+    expect(result.stdout.trim()).toBe("/* eslint-disable */\n" + expected.trim());
+  });
+
+  it("checks saved data and front matter against the generated file types", () => {
+    const fields: Field[] = [
+      { name: "amount", widget: "number", required: false },
+      { name: "choice", widget: "select", required: false, options: ["yes"] },
+      { name: "quoted", widget: "number", default: "42" },
+      { name: "numeric", widget: "number", default: 42 },
+      { name: "body", widget: "text" },
+      { name: "published", widget: "datetime", required: false },
+    ];
+    const json = JSON.parse('{"amount":"","choice":null,"quoted":"42","numeric":42,"body":"Text"}');
+    const yaml = load(
+      'amount: ""\nchoice: null\nquoted: 43\nnumeric: 44\nbody: Text\npublished: 2025-02-03T10:15:00Z',
+    );
+    const markdown =
+      '---\namount: ""\nchoice: null\nquoted: 43\nnumeric: 44\ndetails: {body: Nested}\npublished: 2025-02-03T10:15:00Z\n---\nText';
+    const frontMatter = load(markdown.split("---")[1]);
+    for (const data of [yaml, frontMatter])
+      expect(data).toMatchObject({ published: "2025-02-03T10:15:00Z" });
+    // Saved TOML data after parsing. The editor omitted the cleared select.
+    const toml = { amount: "", quoted: "42", numeric: 42, body: "Text" };
+    compileConfig(
+      {
+        collections: [
+          { name: "JsonEntry", format: "json", fields },
+          { name: "YamlEntry", format: "yaml", fields },
+          { name: "TomlEntry", format: "toml", fields },
+          {
+            name: "MarkdownEntry",
+            format: "yaml-frontmatter",
+            fields: [
+              ...fields,
+              { name: "details", widget: "object", fields: [{ name: "body", widget: "text" }] },
+            ],
+          },
+        ],
+      },
+      `
+      const json: JsonEntry = ${JSON.stringify(json)};
+      const yaml: YamlEntry = ${JSON.stringify(yaml)};
+      const toml: TomlEntry = ${JSON.stringify(toml)};
+      const metadata: MarkdownEntry = ${JSON.stringify(frontMatter)};
+      const nestedBody: string = metadata.details.body;
+      // @ts-expect-error The Markdown body follows the front matter.
+      metadata.body = "Text";
+      // @ts-expect-error The data file requires its body.
+      const missing: TomlEntry = {quoted:43,numeric:44};
+      // @ts-expect-error Convert parser-specific dates to strings before use.
+      yaml.published = new Date();
+    `,
+    );
   });
   function checkTypes(workdir: string) {
     const compiler = runNode(
