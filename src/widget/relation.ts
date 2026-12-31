@@ -1,4 +1,4 @@
-import { wrapArrays } from "./array.js";
+import { unwrapArrays, wrapArrays } from "./array.js";
 import { DEFAULT_DELIMITER } from "../constants.js";
 import type {
   Definition,
@@ -53,13 +53,13 @@ function callerValue(target: CachedResult, single: Relation["single"]): CachedRe
   if (members.length !== 1)
     return { kind: "cached", type: { kind: "union", members }, arrayDepth: 0 };
 
-  let value = members[0];
-  let depth = 0;
-  while (value.kind === "array") {
-    depth++;
-    value = value.item;
-  }
-  return { kind: "cached", type: value, arrayDepth: depth };
+  return { kind: "cached", ...unwrapArrays(members[0]) };
+}
+
+function wildcardItem(type: ResolvedType): ResolvedType {
+  if (type.kind !== "union") return type;
+  // A nullable selection stores the array inside its union.
+  return type.members.find((member) => member.kind === "array")?.item ?? type;
 }
 
 interface PathFrame {
@@ -71,6 +71,14 @@ interface PathFrame {
   keys: Iterator<string>;
   interfaceName: string;
   outerArrayDepth: number;
+}
+
+function finishPath(path: PathFrame, type: CachedResult["type"], arrayDepth: number) {
+  // Cache the target before applying the caller's empty value and outer arrays.
+  const target: CachedResult = { kind: "cached", type, arrayDepth };
+  path.cache.set(path.field, target);
+  const caller = callerValue(target, path.single);
+  return { type: caller.type, arrayDepth: caller.arrayDepth + path.outerArrayDepth };
 }
 
 function createPathStack() {
@@ -119,6 +127,15 @@ export const resolveRelations = (
   const resultsByInterface = new Map<string, Map<string, CachedResult>>();
   const { delimiter = DEFAULT_DELIMITER } = options;
 
+  function cacheFor(target: string) {
+    let cache = resultsByInterface.get(target);
+    if (!cache) {
+      cache = new Map();
+      resultsByInterface.set(target, cache);
+    }
+    return cache;
+  }
+
   function parseRelation(
     relation: Relation,
     outerArrayDepth: number,
@@ -134,11 +151,7 @@ export const resolveRelations = (
     const target = resolveTarget(relation, options);
     if (target === undefined || !interfaces.has(target)) return { kind: "primitive", name: "any" };
 
-    let cache = resultsByInterface.get(target);
-    if (!cache) {
-      cache = new Map();
-      resultsByInterface.set(target, cache);
-    }
+    const cache = cacheFor(target);
     const cached = cache.get(field);
     if (cached) return cached;
 
@@ -175,9 +188,10 @@ export const resolveRelations = (
     let arrayDepth = 0;
 
     while (true) {
-      while (type.kind === "array") {
-        arrayDepth++;
-        type = type.item;
+      if (type.kind === "array") {
+        const item = unwrapArrays(type);
+        type = item.type;
+        arrayDepth += item.arrayDepth;
       }
 
       if (type.kind === "relation") {
@@ -201,19 +215,11 @@ export const resolveRelations = (
 
       const key = path.keys.next();
       if (key.done) {
-        // Cache only the target's dimensions. Each caller supplies its own outer arrays.
-        const target: CachedResult = { kind: "cached", type, arrayDepth };
-        path.cache.set(path.field, target);
         paths.pop();
-        const caller = callerValue(target, path.single);
-        type = caller.type;
-        arrayDepth = caller.arrayDepth + path.outerArrayDepth;
+        ({ type, arrayDepth } = finishPath(path, type, arrayDepth));
       } else if (key.value === "*") {
         if (arrayDepth) arrayDepth--;
-        else if (type.kind === "union") {
-          const selection = type.members.find((member) => member.kind === "array");
-          if (selection) type = selection.item;
-        }
+        else type = wildcardItem(type);
       } else {
         arrayDepth = 0;
         type = resolveProperty(path, type, key.value);
