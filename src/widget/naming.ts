@@ -1,12 +1,12 @@
 import { DEFAULT_DELIMITER, DEFAULT_LABEL } from "../constants.js";
 import type { NetlifyTsOptions, Widget } from "../types.js";
 
-// Module keywords and built-in types cannot be used as interface names.
+// Avoid names that TypeScript cannot declare or reference as types.
 const reservedNames = new Set(
   `any await bigint boolean break case catch class const continue debugger default delete
-   do else enum export extends false finally for function if implements import in instanceof
-   interface let never new null number object package private protected public return static
-   string super switch symbol this throw true try typeof undefined unknown var void while with yield`.split(
+   do else enum export extends false finally for function if implements import in infer instanceof
+   interface keyof let never new null number object package private protected public readonly return static
+   string super switch symbol this throw true try typeof undefined unique unknown var void while with yield`.split(
     /\s+/,
   ),
 );

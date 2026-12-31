@@ -10,6 +10,21 @@ import { checkTypes, createWorkdir } from "./test/integration.js";
 import { compileConfig, equivalentTypes } from "./test/config.js";
 
 describe("Generated TypeScript", () => {
+  it("compiles nested names that form type operators with an empty delimiter", () => {
+    const workdir = createWorkdir();
+    const operators = ["infer", "keyof", "readonly", "unique"];
+    const collections = operators.map((word) => ({
+      name: word[0],
+      fields: [{ name: word.slice(1), widget: "object" as const, fields: [{ name: "title" }] }],
+    }));
+
+    const output = createNetlifyTypes({ collections }, { delimiter: "" });
+    writeFileSync(path.join(workdir, "types.ts"), output);
+
+    for (const word of operators) expect(output).toContain(`export interface _${word} {`);
+    checkTypes(workdir);
+  });
+
   it("preserves union and array boundaries through relation resolution", () => {
     const workdir = createWorkdir();
     const text = { kind: "primitive", name: "string" } as const;
